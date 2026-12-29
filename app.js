@@ -195,7 +195,7 @@ async function provjeriWeb(){
   try{const r=await fetch('verzija.txt?v='+Date.now(),{cache:'no-store'}),n=r.ok?parseInt(await r.text()):0;if(!n)return;if(!brojWeba)brojWeba=n;else if(n>brojWeba)novaVerzija()}catch(e){}
 }
 provjeriWeb();setInterval(provjeriWeb,60000);
-if(naWebu&&!window.Native)$(/android/i.test(navigator.userAgent)?'p-apk':/iphone|ipad/i.test(navigator.userAgent)&&!navigator.standalone?'p-ios':'p-nista').hidden=false;
+if(naWebu&&!window.Native)$(/android/i.test(navigator.userAgent)&&!matchMedia('(display-mode: standalone)').matches?'p-android':/iphone|ipad/i.test(navigator.userAgent)&&!navigator.standalone?'p-ios':'p-nista').hidden=false;
 // Neočekivana greška u prikazu ne smije ostaviti prazan ekran bez objašnjenja.
 window.addEventListener('unhandledrejection',e=>{console.error(e.reason);toast('Nešto nije u redu s prikazom. Osvježi aplikaciju, a ako se ponovi, javi administratoru.')});
 async function start(){
