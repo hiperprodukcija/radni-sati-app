@@ -610,7 +610,7 @@ async function ucitajProfil(){
     +(p.isplate.length?`<h2>Isplate</h2><div class="kart">${p.isplate.map(i=>`<div class="gl tanko"><span>${dat(i.datum)}${i.napomena?`<br><span class="dim">${esc(i.napomena)}</span>`:''}</span><span>${eur(i.iznos)}</span></div>`).join('')}</div>`:'')
     +(p.cijene?`<h2>Cijene</h2><div class="kart">${p.cijene.length?p.cijene.map(c=>`<div class="gl tanko"><span>${c.kategorija[0]==='g'?'Gaža, '+PO[c.kategorija]:c.kategorija==='s'?'Skladište':'Dnevnica, '+esc(zemlja(c.zemlja))}<br><span class="dim">${c.radnik?'posebna':'opća'}, od ${dat(c.od)}</span></span><span>${eur(c.iznos)}</span></div>`).join(''):'<p class="dim">Nema upisanih cijena.</p>'}</div>`:'')
     +(p.izmjene&&p.izmjene.length?`<h2>Izmjene administratora</h2><div class="kart">${p.izmjene.map(i=>`<p>${esc(i.opis)}<br><span class="dim">${esc(i.ime||'')}, ${vrijeme(i.vrijeme)}</span></p>`).join('')}</div>`:'');
-  prof=p;
+  e.insertAdjacentHTML('beforeend','<p><button class="link" data-privatnost>Privatnost</button></p>');prof=p;
 }
 $('pr-natrag').onclick=()=>natrag();
 $('pr-sadrzaj').onclick=e=>{
@@ -1091,6 +1091,7 @@ document.addEventListener('visibilitychange',osvjezi);
 window.addEventListener('online',osvjezi);
 // Tipka Natrag na mobitelu; true znači da je obrađeno u aplikaciji.
 window.natrag=()=>{
+  if($('priv').open){$('priv').close();return true}
   if($('dlg').open){$('dlg').close('');return true}
   if(ekran==='profil'&&prosli&&prosli!=='profil'){pokazi(prosli);return true}
   if(ekran==='izvdan'||ekran==='gaze'){pokazi('izv');return true}

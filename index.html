@@ -178,6 +178,7 @@ dialog{max-height:92vh;overflow:auto}
 #q-p0[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--acc);font-weight:700}
 #pu-r .gl{display:flex;justify-content:space-between;gap:12px;margin-top:10px}
 #n-gore>.gl{display:flex;margin:12px 0 6px}#n-gore>.gl .osoba{flex-direction:row}
+#priv{max-height:88vh;overflow:auto}#priv ul{padding-left:20px}#priv li{margin:6px 0}
 .ruta{display:grid;grid-template-columns:1fr auto;gap:2px 12px;color:var(--dim);font-size:15px;margin:8px 0}
 .granica{display:grid;grid-template-columns:1fr auto;gap:8px;margin:0 0 14px}.granica [data-z]{grid-column:1/-1}
 .granica input,#pu-a,#pu-b{min-width:0;width:100%}
@@ -266,6 +267,7 @@ details summary{min-height:44px;display:flex;align-items:center;color:var(--dim)
   </form>
   <button class="link" id="p-promjena"></button>
   <p class="dim">Zaboravljena lozinka? Administrator ti može postaviti novu.</p>
+  <button type="button" class="link" data-privatnost>Privatnost</button>
   <p id="p-apk" hidden><a class="link" href="RadniSati.apk">Preuzmi aplikaciju za Android</a></p>
   <p class="dim" id="p-ios" hidden>Na iPhoneu: Dijeli, pa „Dodaj na početni zaslon”.</p><span id="p-nista" hidden></span>
 </main>
@@ -280,7 +282,7 @@ details summary{min-height:44px;display:flex;align-items:center;color:var(--dim)
   <div id="d-pregled"></div>
   <div id="d-forma"><div id="polja"></div>
   <details class="clan skup skl" id="nap-b"><summary><b>Napomena</b><span class="dim" id="nap-k"></span></summary>
-  <textarea id="nap" rows="2" maxlength="300" aria-label="Napomena" placeholder="Koja gaža, što je pod ostalo..."></textarea></details>
+  <textarea id="nap" rows="2" maxlength="300" aria-label="Napomena" placeholder="Koja gaža, što je pod ostalo..."></textarea><p class="dim">Ne upisuj podatke o zdravlju, OIB ni broj računa.</p></details>
   <details class="clan skup skl" id="dn-b"><summary><b>Dnevnica</b><span class="dim" id="dn-k"></span></summary>
   <div class="row"><label for="p-dt">Izbivanje<small>trajanje</small></label><select class="txt" id="p-dt"></select></div>
   <div class="row" id="zemlja"><label for="p-dz">Zemlja</label><select class="txt" id="p-dz"></select></div>
@@ -312,7 +314,7 @@ details summary{min-height:44px;display:flex;align-items:center;color:var(--dim)
   <button class="link" id="rz-natrag">‹ Natrag</button>
   <h2 id="rz-naslov"></h2>
   <div id="rz-lista" aria-live="polite"></div>
-  <form id="rz-pisi"><textarea class="txt" id="rz-t" rows="2" maxlength="1000" aria-label="Poruka"></textarea><button class="main" id="rz-salji">Pošalji</button></form>
+  <form id="rz-pisi"><textarea class="txt" id="rz-t" rows="2" maxlength="1000" aria-label="Poruka"></textarea><p class="dim" style="margin:0">Ne upisuj podatke o zdravlju, OIB ni broj računa.</p><button class="main" id="rz-salji">Pošalji</button></form>
 </main>
 <main id="v-izvdan" hidden><button class="link" id="iz-natrag">‹ Natrag na izvještaj</button><div id="iz-dan-sadrzaj"></div></main>
 <main id="v-novosti" hidden>
@@ -352,12 +354,14 @@ details summary{min-height:44px;display:flex;align-items:center;color:var(--dim)
 <main id="v-isplate" hidden><div id="s-sadrzaj"></div></main>
 <main id="v-ekipa" hidden><div id="e-sadrzaj"></div></main>
 <nav class="tabs" id="tabs"></nav>
+<dialog id="priv" aria-label="Obavijest o privatnosti"><div id="priv-t"></div><form method="dialog"><button class="main">Zatvori</button></form></dialog>
 <dialog id="dlg"><form method="dialog" id="dlg-f"></form></dialog>
 <div id="toast" role="alert" hidden></div>
 <script src="config.js"></script>
 <script src="app.js"></script>
 <script src="gaze.js"></script>
 <script src="putovi.js"></script>
+<script src="privatnost.js"></script>
 <script src="obavijesti.js"></script>
 <script src="excel.js"></script>
 </body>
