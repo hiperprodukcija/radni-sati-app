@@ -50,7 +50,7 @@ async function http(put,tijelo,token,metoda='POST'){
   catch(e){throw new NemaMreze()}finally{clearTimeout(t)}
   let j=null;try{j=tekst?JSON.parse(tekst):null}catch(e){}
   if(!r.ok){
-    if(r.status>=500)throw new NemaMreze();
+    if(r.status>=500){const e=new NemaMreze();e.kod=j&&(j.error_code||j.code);throw e}
     const e=new Error((j&&(j.message||j.msg||j.error_description))||'Greška '+r.status);
     e.status=r.status;e.kod=j&&(j.error_code||j.code);throw e;
   }
@@ -127,7 +127,7 @@ function crtajPrijavu(){
   $('p-gumb').textContent=registracija?'Napravi račun':'Prijavi se';
   const z=!registracija&&S.zadnji;$('p-bok').hidden=!z;$('p-bok').textContent=z?'Bok, '+z.ime+'! Upiši lozinku.':'';
   if(z&&!$('p-mail').value)$('p-mail').value=z.email;if(z&&$('p-mail').value===z.email)$('p-loz').focus();
-  $('p-promjena').textContent=registracija?'Već imam račun':'Nemam račun';
+  $('p-promjena').textContent=registracija?'Već imam račun':'Nemam račun';$('p-uputa').hidden=!registracija;
 }
 $('p-promjena').onclick=()=>{registracija=!registracija;$('p-mail').value='';crtajPrijavu()};
 $('p-mail').oninput=()=>{$('p-bok').hidden=true};
@@ -139,7 +139,7 @@ $('f-prijava').onsubmit=e=>{
     try{
       j=registracija?await http('/auth/v1/signup',{email,password,data:{ime:$('p-ime').value.trim()}})
         :await http('/auth/v1/token?grant_type=password',{email,password});
-    }catch(x){if(AUTH[x.kod])x.message=AUTH[x.kod];throw x}
+    }catch(x){if(registracija&&x.kod==='unexpected_failure')throw new Error('Registracija nije dopuštena za taj e-mail. Javi se administratoru.');if(AUTH[x.kod])x.message=AUTH[x.kod];throw x}
     if(!j.access_token)throw new Error(AUTH.email_not_confirmed);
     S.sesija=uSesiju(j);S.zadnji={email,ime:email};S.ja=null;S.gaze=null;S.sati=mojiMj={};naCekanju=0;$('i-od').value='';zapamti();$('p-loz').value='';registracija=false;
     await start();
@@ -941,10 +941,39 @@ async function urediCijene(r,ime){
     }
   }
 }
+// Administrator otvara račun (odmah odobren) ili dopušta da se osoba s tim e-mailom registrira sama.
+const novaLozinka=()=>[...crypto.getRandomValues(new Uint32Array(10))].map(x=>'abcdefghjkmnpqrstuvwxyz23456789'[x%31]).join('');
+const adresaApp=()=>naWebu?location.origin+location.pathname:'';
+async function posaljiPodatke(naslov,html,t){
+  const c=pitaj(naslov,html,'Kopiraj za slanje');$('dlg-f').querySelector('.gumbi button').textContent='Zatvori';if(!await c)return;
+  if(window.Native)return Native.share(naslov,t);
+  try{await navigator.clipboard.writeText(t);toast('Kopirano. Zalijepi u poruku radniku.')}catch(x){toast('Kopiranje nije uspjelo.')}
+}
+async function dodajRadnika(sam){
+  let v={i:'',m:'',l:novaLozinka()};
+  for(;;){
+    const f=await pitaj(sam?'Dopusti registraciju':'Dodaj radnika',`<p class="dim">${sam?'Osoba se s ovim e-mailom registrira sama, a ti zatim odobriš račun pod Novosti.':'Račun je odmah odobren. Radniku pošalji e-mail i lozinku.'}</p><label class="lab" for="q-i">Ime i prezime</label><input class="txt" id="q-i" name="i" maxlength="60" autocomplete="off" value="${esc(v.i)}" required><label class="lab" for="q-m">E-mail</label><input class="txt" id="q-m" name="m" type="email" autocomplete="off" value="${esc(v.m)}" required>${sam?'':`<label class="lab" for="q-l">Početna lozinka, barem 8 znakova</label><input class="txt" id="q-l" name="l" autocomplete="off" autocapitalize="off" minlength="8" maxlength="72" value="${esc(v.l)}" required>`}`,sam?'Dopusti':'Dodaj');
+    if(!f)return false;v=f;const email=f.m.trim().toLowerCase(),ime=f.i.trim(),a=adresaApp();
+    try{
+      const oznaka=await rpc('admin_pozovi',{p_email:email,p_ime:ime,p_sam:sam});
+      if(sam){
+        await posaljiPodatke('Registracija je dopuštena',`<p>${esc(ime)} se sada može registrirati s e-mailom <b>${esc(email)}</b>: „Nemam račun” na ekranu za prijavu.</p>`,`HIPER radni sati\n${a?a+'\n':''}Dodirni „Nemam račun” i registriraj se s e-mailom ${email}.`);
+        return true;
+      }
+      let j;
+      try{j=await http('/auth/v1/signup',{email,password:f.l,data:{ime,pozivnica:oznaka}})}
+      catch(x){await rpc('admin_ukloni_pozivnicu',{p_email:email}).catch(()=>{});if(AUTH[x.kod])x.message=AUTH[x.kod];throw x}
+      // Prijava novog računa ovdje ne treba, radnik se prijavljuje na svom mobitelu.
+      if(j.access_token)http('/auth/v1/logout?scope=local',{},j.access_token).catch(()=>{});
+      await posaljiPodatke('Račun je otvoren',`<p>${esc(ime)}</p><p>E-mail: <b>${esc(email)}</b><br>Lozinka: <b>${esc(f.l)}</b></p><p class="dim">Lozinka se kasnije više ne može vidjeti. Radnik je mijenja u svom profilu.</p>`,`HIPER radni sati\n${a?a+'\n':''}E-mail: ${email}\nLozinka: ${f.l}\nNakon prijave promijeni lozinku: dodirni svoje ime gore desno.`);
+      return true;
+    }catch(e){if(e instanceof Odjavljen)throw e;toast(e.message)}
+  }
+}
 async function ucitajEkipu(){
   try{ek=await rpc('admin_ekipa')}catch(e){return greska(e)}if(ekran!=='ekipa')return;
   const fali=!trenutna(cijeneOd(null,'g'))||!trenutna(cijeneOd(null,'s'))||!zemljeOd(null).some(z=>trenutna(cijeneOd(null,'d',z)));
-  $('e-sadrzaj').innerHTML=`<details class="kart clan" data-clan="opce"${otvoreni.has('opce')?' open':''}><summary><b>Opće cijene</b>${fali?'<span class="upoz">nisu potpune</span>':''}</summary>${cijeneHtml(null)}<div class="gumbi"><button class="da" data-cijena="">Promijeni cijene</button></div></details><h2>Ljudi</h2>`
+  $('e-sadrzaj').innerHTML=`<div class="gumbi"><button class="da" data-dodaj="">Dodaj radnika</button><button data-dodaj="sam">Dopusti registraciju</button></div>${(ek.pozvani||[]).length?`<h2>Mogu se registrirati</h2><div class="kart">${ek.pozvani.map(p=>`<div class="gl tanko"><span>${esc(p.ime)}<br><span class="dim">${esc(p.email)}</span></span><button class="link" data-ukloni="${esc(p.email)}">Ukloni</button></div>`).join('')}</div>`:''}<details class="kart clan" data-clan="opce"${otvoreni.has('opce')?' open':''}><summary><b>Opće cijene</b>${fali?'<span class="upoz">nisu potpune</span>':''}</summary>${cijeneHtml(null)}<div class="gumbi"><button class="da" data-cijena="">Promijeni cijene</button></div></details><h2>Ljudi</h2>`
     +ek.ljudi.filter(p=>!p.obrisan).sort((a,b)=>red(a)-red(b)||a.ime.localeCompare(b.ime,'hr')).map(p=>{
       const ja=p.id===S.ja.id,pos=cijeneHtml(p.id);
       return`<details class="kart clan" data-clan="${p.id}"${otvoreni.has(p.id)?' open':''}><summary>${av(p.id,p.ime)}<b>${esc(p.ime)}</b><span class="dim">${stanjeOsobe(p)}</span></summary>${p.email?`<p class="dim">${esc(p.email)}</p>`:''}${pos?`<p class="dim">Posebne cijene</p>${pos}`:'<p class="dim">Vrijede opće cijene.</p>'}<div class="gumbi"><button data-profil="${p.id}">Profil</button><button data-izvosoba="${p.id}">Izvještaj</button>${p.obrisan?'':`<button data-cijena="${p.id}">Posebne cijene</button>`+(ja?'':`<button data-akt="${p.id}">${p.aktivan?'Isključi':'Uključi'}</button>`+(p.aktivan?`<button data-uloga="${p.id}">${p.uloga==='admin'?'Vrati u radnika':'Učini administratorom'}</button>`:'')+`<button data-loz="${p.id}">Nova lozinka</button>`+`<button class="opasno" data-obrisi="${p.id}">Obriši korisnika</button>`)}</div></details>`}).join('');
@@ -971,6 +1000,8 @@ $('e-sadrzaj').onclick=e=>{
   if(b.dataset.izvosoba)return radi(b,async()=>{const id=b.dataset.izvosoba;if(!nov||!nov.ljudi.some(p=>p.id===id))await ucitajNovosti(true);if(ekran!=='ekipa')return;odabrani=new Set([id]);nacinIzv('ljudi');pokazi('izv')});
   const s=b.dataset,o=ek.ljudi.find(p=>p.id===(s.cijena||s.akt||s.uloga||s.loz||s.obrisi));
   radi(b,async()=>{
+    if('dodaj'in s){if(await dodajRadnika(s.dodaj==='sam'))await ucitajEkipu();return}
+    if(s.ukloni){await rpc('admin_ukloni_pozivnicu',{p_email:s.ukloni});await ucitajEkipu();return}
     if(s.obrisi){if(await obrisiOsobu(o.id,o.ime))await ucitajEkipu();return}
     if('cijena'in s){
       if(!await urediCijene(s.cijena||null,o?o.ime:''))return;
