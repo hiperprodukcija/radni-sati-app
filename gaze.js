@@ -56,7 +56,8 @@ function poGazama(ljudi){
   for(const p of ljudi)for(const x of p.dani){
     const t=popisT(x.g_vr),c=v=>Math.round(v*100);let ost=c(x.iznos_g);
     if(+x.g&&!t.length){const r=red('',p);r.h+=+x.g;r.g+=ost;r.dani.add(x.datum)}
-    t.forEach((v,i)=>{const h=racunVr(v).sati,z=i===t.length-1?ost:Math.round(c(x.iznos_g)*h/+x.g);ost-=z;const r=red(v.gaza?gazaId(v.gaza):'',p);r.h+=h;r.g+=z;r.dani.add(x.datum)});
+    const nove=new Set((x.gaze_nove||[]).map(gazaId)),po=nove.size?Math.round(ost/nove.size):0; // po gaži: cijeli iznos ide gaži koja se taj dan plaća
+    t.forEach((v,i)=>{const h=racunVr(v).sati,z=x.nacin==='gg'?(v.gaza&&nove.delete(gazaId(v.gaza))?po:0):i===t.length-1?ost:Math.round(c(x.iznos_g)*h/+x.g);ost-=z;const r=red(v.gaza?gazaId(v.gaza):'',p);r.h+=h;r.g+=z;r.dani.add(x.datum)});
     const g=[...new Set(t.map(v=>v.gaza?gazaId(v.gaza):''))];
     if(x.dt&&g.length===1&&g[0]){const r=red(g[0],p);r.d+=c(x.iznos_d)}
   }

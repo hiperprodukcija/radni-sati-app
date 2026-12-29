@@ -576,8 +576,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-profil]');
 /* ---------- profil ---------- */
 let profilId=null,prosli=null,prof=null;
 function otvoriProfil(id){if(ekran==='razgovor'&&prosliRazg==='profil')return natrag();if(ekran!=='profil')prosli=ekran;profilId=id;pokazi('profil')}
-const dijelovi=x=>[+x.g&&['gaža '+satiOpis(x,'g'),x.iznos_g],+x.s&&['skladište '+satiOpis(x,'s'),x.iznos_s],x.dt&&[dnevnicaOpis(x),x.iznos_d]].filter(Boolean);
-const danHtml=x=>`<div class="dan-r"><div class="gl"><span>${datDan(x.datum)}</span><span>${eur(x.iznos)}</span></div>${dijelovi(x).map(([t,i])=>`<div class="gl tanko"><span>${esc(t)}</span><span>${eur(i)}</span></div>`).join('')}${gazeHtml(x)}${x.bez_cijene?'<p class="upoz">Za dio upisa nema cijene.</p>':''}${x.napomena?`<p class="dim">${esc(x.napomena)}</p>`:''}</div>`;
+// Način plaćanja gaže: po satu, po danu ili po gaži (po gaži se plaća samo prvi upisani dan te gaže).
+const NACIN={g:'sat',gd:'dan',gg:'gaža'},PO={g:'po satu',gd:'po danu',gg:'po gaži'};
+const nacinOpis=x=>x.nacin==='gd'?', po danu':x.nacin==='gg'?', po gaži'+(!(x.gaze_nove||[]).length&&!x.bez_gaze?' (plaćena prvi dan)':''):'';
+const faliOpis=x=>x.bez_gaze?'Plaća se po gaži, a gaža nije odabrana u svakom terminu.':'Za dio upisa nema cijene.';
+const dijelovi=x=>[+x.g&&['gaža '+satiOpis(x,'g')+nacinOpis(x),x.iznos_g],+x.s&&['skladište '+satiOpis(x,'s'),x.iznos_s],x.dt&&[dnevnicaOpis(x),x.iznos_d]].filter(Boolean);
+const danHtml=x=>`<div class="dan-r"><div class="gl"><span>${datDan(x.datum)}</span><span>${eur(x.iznos)}</span></div>${dijelovi(x).map(([t,i])=>`<div class="gl tanko"><span>${esc(t)}</span><span>${eur(i)}</span></div>`).join('')}${gazeHtml(x)}${x.bez_cijene?`<p class="upoz">${faliOpis(x)}</p>`:''}${x.napomena?`<p class="dim">${esc(x.napomena)}</p>`:''}</div>`;
 const trosakHtml=x=>`<div class="dan-r"><div class="gl"><span>${datDan(x.datum)}</span><span>${eur(x.iznos)}</span></div><p class="dim">Ostalo: ${esc(x.opis)}</p></div>`;
 const redIzn=(n,i)=>`<div class="gl tanko"><span>${n}</span><span>${eur(i)}</span></div>`;
 async function ucitajProfil(){
@@ -596,7 +600,7 @@ async function ucitajProfil(){
     +`<h2>Zadnji upisi</h2>${d.length?`<div class="kart">${d.slice(-10).reverse().map(x=>danHtml(x)+(jeAdmin()?`<div class="dva-l"><button class="link" data-dan-uredi="${x.datum}">Uredi</button>${smijeReset(o)?`<button class="link upoz" data-reset="${x.datum}">Resetiraj</button>`:''}</div>`:'')).join('')}</div>`:'<p class="prazno">Još nema upisa.</p>'}`
     +(p.svi_troskovi&&p.svi_troskovi.length?`<h2>Troškovi</h2><div class="kart">${p.svi_troskovi.map(t=>`<div class="gl tanko"><span>${dat(t.datum)}<br><span class="dim">${esc(t.opis)}, ${ST[t.status]}</span></span><span>${eur(t.iznos)}</span></div><div class="dva-l"><button class="link" data-tr-uredi="${t.id}">Uredi</button>${smijeReset(o)&&!d.some(x=>x.datum===t.datum)?`<button class="link upoz" data-reset="${t.datum}">Resetiraj dan</button>`:''}</div>`).join('')}</div>`:'')
     +(p.isplate.length?`<h2>Isplate</h2><div class="kart">${p.isplate.map(i=>`<div class="gl tanko"><span>${dat(i.datum)}${i.napomena?`<br><span class="dim">${esc(i.napomena)}</span>`:''}</span><span>${eur(i.iznos)}</span></div>`).join('')}</div>`:'')
-    +(p.cijene?`<h2>Cijene</h2><div class="kart">${p.cijene.length?p.cijene.map(c=>`<div class="gl tanko"><span>${c.kategorija==='g'?'Gaža':c.kategorija==='s'?'Skladište':'Dnevnica, '+esc(zemlja(c.zemlja))}<br><span class="dim">${c.radnik?'posebna':'opća'}, od ${dat(c.od)}</span></span><span>${eur(c.iznos)}</span></div>`).join(''):'<p class="dim">Nema upisanih cijena.</p>'}</div>`:'')
+    +(p.cijene?`<h2>Cijene</h2><div class="kart">${p.cijene.length?p.cijene.map(c=>`<div class="gl tanko"><span>${c.kategorija[0]==='g'?'Gaža, '+PO[c.kategorija]:c.kategorija==='s'?'Skladište':'Dnevnica, '+esc(zemlja(c.zemlja))}<br><span class="dim">${c.radnik?'posebna':'opća'}, od ${dat(c.od)}</span></span><span>${eur(c.iznos)}</span></div>`).join(''):'<p class="dim">Nema upisanih cijena.</p>'}</div>`:'')
     +(p.izmjene&&p.izmjene.length?`<h2>Izmjene administratora</h2><div class="kart">${p.izmjene.map(i=>`<p>${esc(i.opis)}<br><span class="dim">${esc(i.ime||'')}, ${vrijeme(i.vrijeme)}</span></p>`).join('')}</div>`:'');
   prof=p;
 }
@@ -852,7 +856,7 @@ function crtajIzvDan(){
   if(!izv||!izvDan)return pokazi('izv');
   const k=izvDan,l=izv.ljudi.map(p=>({...p,dani:p.dani.filter(x=>x.datum===k),tr:p.tr.filter(x=>x.datum===k)})),svi=l.flatMap(p=>[...p.dani,...p.tr]);
   $('iz-dan-sadrzaj').innerHTML=`<h2 class="vd">${DANI[izK(k).getDay()]}, ${dat(k)}</h2>`+(l.length>1?`<div class="sum"><div class="all prvi"><span>Ukupno za dan</span><span>${eur(cent(svi))}</span></div></div>`:'')
-    +l.map(p=>{const x=p.dani[0];return`<div class="kart"><div class="gl">${osobaHtml(p.id,p.ime)}<span>${x||p.tr.length?eur(cent([...p.dani,...p.tr])):''}</span></div>${x?dijelovi(x).map(([t,i])=>redIzn(esc(t),i)).join('')+(popisT(x.g_vr).length||popisT(x.s_vr).length?terminiHtml(x):'')||'<p>bez sati</p>':'<p class="dim">Sati nisu upisani.</p>'}${p.tr.map(t=>redIzn('ostalo: '+esc(t.opis),t.iznos)).join('')}${x&&x.bez_cijene?'<p class="upoz">Za dio upisa nema cijene.</p>':''}${x&&x.napomena?`<p class="dim">Opis: ${esc(x.napomena)}</p>`:''}${(x||p.tr.length)&&smijeReset((nov?nov.ljudi:[]).find(q=>q.id===p.id))?`<button class="link upoz" data-reset="${p.id}">Resetiraj dan</button>`:''}</div>`}).join('');
+    +l.map(p=>{const x=p.dani[0];return`<div class="kart"><div class="gl">${osobaHtml(p.id,p.ime)}<span>${x||p.tr.length?eur(cent([...p.dani,...p.tr])):''}</span></div>${x?dijelovi(x).map(([t,i])=>redIzn(esc(t),i)).join('')+(popisT(x.g_vr).length||popisT(x.s_vr).length?terminiHtml(x):'')||'<p>bez sati</p>':'<p class="dim">Sati nisu upisani.</p>'}${p.tr.map(t=>redIzn('ostalo: '+esc(t.opis),t.iznos)).join('')}${x&&x.bez_cijene?`<p class="upoz">${faliOpis(x)}</p>`:''}${x&&x.napomena?`<p class="dim">Opis: ${esc(x.napomena)}</p>`:''}${(x||p.tr.length)&&smijeReset((nov?nov.ljudi:[]).find(q=>q.id===p.id))?`<button class="link upoz" data-reset="${p.id}">Resetiraj dan</button>`:''}</div>`}).join('');
 }
 $('iz-dan-sadrzaj').onclick=e=>{
   const b=e.target.closest('[data-reset]');if(!b||!izv)return;
@@ -882,32 +886,33 @@ async function podijeli(naslov,t){
 
 /* ---------- admin: ekipa i cijene ---------- */
 let ek=null;
-// Cijene jedne vrste (k: 'g', 's' ili 'd'; z: zemlja za dnevnicu), najnovija prva. r=null su opće cijene.
-const cijeneOd=(r,k,z='')=>ek.cijene.filter(c=>c.radnik===r&&c.kategorija===k&&c.zemlja===z).sort((a,b)=>a.od<b.od?1:-1);
+// Cijene jedne vrste (k: 'g' s načinima g, gd i gg, 's' ili 'd'; z: zemlja za dnevnicu), najnovija prva. r=null su opće cijene.
+const cijeneOd=(r,k,z='')=>ek.cijene.filter(c=>c.radnik===r&&c.kategorija[0]===k&&c.zemlja===z).sort((a,b)=>a.od<b.od?1:-1);
 const trenutna=l=>l.find(c=>c.od<=danas);
 const zemljeOd=r=>[...new Set(ek.cijene.filter(c=>c.radnik===r&&c.kategorija==='d').map(c=>c.zemlja))].sort((a,b)=>zemlja(a).localeCompare(zemlja(b),'hr'));
 const vrste=zz=>[['g','','Gaža','sat'],['s','','Skladište','sat'],...zz.map(z=>['d',z,'Dnevnica, '+zemlja(z),'puna dnevnica'])];
 const cijeneHtml=r=>vrste(r||zemljeOd(null).length?zemljeOd(r):['HR']).map(([k,z,n,j])=>{
   const l=cijeneOd(r,k,z),t=trenutna(l),bud=l.filter(c=>c.od>danas),stare=l.filter(c=>c.od<=danas&&c!==t);
   if(!l.length)return r?'':`<p><b>${esc(n)}</b>: <span class="upoz">nije upisana</span></p>`;
-  const redak=c=>`<div class="gl tanko"><span>${eur(c.iznos)}, od ${dat(c.od)}</span><button class="link" data-brisi="${c.id}">Obriši</button></div>`;
-  return`<div class="cij"><div class="gl"><span>${esc(n)}</span><span>${t?eur(t.iznos)+' / '+j:'<span class="upoz">još ne vrijedi</span>'}</span></div>${t?`<div class="gl tanko"><span class="dim">vrijedi od ${dat(t.od)}</span><button class="link" data-brisi="${t.id}">Obriši</button></div>`:''}${bud.length?`<p class="dim">Buduće cijene</p>${bud.map(redak).join('')}`:''}${stare.length?`<details><summary>Ranije cijene (${stare.length})</summary>${stare.map(redak).join('')}</details>`:''}</div>`;
+  const nn=c=>k==='g'?NACIN[c.kategorija]:j,redak=c=>`<div class="gl tanko"><span>${eur(c.iznos)}${k==='g'?' / '+nn(c):''}, od ${dat(c.od)}</span><button class="link" data-brisi="${c.id}">Obriši</button></div>`;
+  return`<div class="cij"><div class="gl"><span>${esc(n)}</span><span>${t?eur(t.iznos)+' / '+nn(t):'<span class="upoz">još ne vrijedi</span>'}</span></div>${t?`<div class="gl tanko"><span class="dim">vrijedi od ${dat(t.od)}</span><button class="link" data-brisi="${t.id}">Obriši</button></div>`:''}${bud.length?`<p class="dim">Buduće cijene</p>${bud.map(redak).join('')}`:''}${stare.length?`<details><summary>Ranije cijene (${stare.length})</summary>${stare.map(redak).join('')}</details>`:''}</div>`;
 }).join('');
 // Sve cijene odjednom. Sprema se samo promijenjeno. Vraća true ako je nešto spremljeno.
 async function urediCijene(r,ime){
   const kljucevi=new Set([...(r?zemljeOd(r):[]),...zemljeOd(null),'HR']),polje=(k,z)=>'c_'+k+z;
   // Polja prikazuju cijene koje vrijede na odabrani datum. Ako opća tada još nije postojala, nudi se prva kasnija.
-  const naDan=(k,z,d)=>cijeneOd(r,k,z).find(c=>c.od<=d),prije={};
-  const upisi=d=>{for(const[k,z]of vrste([...kljucevi])){const t=naDan(k,z,d)||!r&&cijeneOd(r,k,z).filter(c=>c.od<=danas).pop();prije[polje(k,z)]=t?(+t.iznos).toFixed(2).replace('.',','):''}};
-  const od0=ek.cijene.some(c=>c.radnik===r)?danas:prviMj(danas);upisi(od0);let v={...prije,od:od0},spremljeno=false;
-  const redak=([k,z,n,j])=>{const o=r&&trenutna(cijeneOd(null,k,z));return`<div class="unos"><label for="q-${polje(k,z)}">${esc(n)}<small>${j==='sat'?'po satu':'puna dnevnica'}${r?', opća: '+(o?eur(o.iznos):'nije upisana'):''}</small></label><input class="txt" id="q-${polje(k,z)}" name="${polje(k,z)}" inputmode="decimal" autocomplete="off" placeholder="${r?'opća':'nema'}" value="${esc(v[polje(k,z)]||'')}"></div>`};
+  const naDan=(k,z,d)=>cijeneOd(r,k,z).find(c=>c.od<=d),prije={};let prijeN='g';
+  const upisi=d=>{const g=naDan('g','',d);prijeN=g?g.kategorija:'g';for(const[k,z]of vrste([...kljucevi])){const t=naDan(k,z,d)||!r&&cijeneOd(r,k,z).filter(c=>c.od<=danas).pop();prije[polje(k,z)]=t?(+t.iznos).toFixed(2).replace('.',','):''}};
+  const od0=ek.cijene.some(c=>c.radnik===r)?danas:prviMj(danas);upisi(od0);let v={...prije,nacin:prijeN,od:od0},spremljeno=false;
+  const redak=([k,z,n,j])=>{const o=r&&trenutna(cijeneOd(null,k,z));return`<div class="unos"><label for="q-${polje(k,z)}">${esc(n)}<small>${r&&k==='g'?'način plaćanja':j==='sat'?'po satu':'puna dnevnica'}${r?', opća: '+(o?eur(o.iznos):'nije upisana'):''}</small></label>${r&&k==='g'?`<select class="txt nacin" id="q-nacin" name="nacin" aria-label="Način plaćanja gaže">${Object.entries(PO).map(([a,b])=>`<option value="${a}"${v.nacin===a?' selected':''}>${b}</option>`).join('')}</select>`:''}<input class="txt" id="q-${polje(k,z)}" name="${polje(k,z)}" inputmode="decimal" autocomplete="off" placeholder="${r?'opća':'nema'}" value="${esc(v[polje(k,z)]||'')}"></div>`};
   for(;;){
-    const cekam=pitaj(r?'Posebne cijene: '+ime:'Opće cijene',`<div id="q-cij">${vrste([...kljucevi]).map(redak).join('')}</div><label class="lab" for="q-nz">Dodaj zemlju za dnevnicu</label><select class="txt" id="q-nz"></select><label class="lab" for="q-od">Nove cijene vrijede od</label><input class="txt" id="q-od" name="od" type="date" value="${esc(v.od)}" required><p class="dim">Iznosi su u eurima. Datum može biti i u prošlosti: dani od tog datuma ponovno se obračunaju, a raniji ostaju kao dosad. Za izbivanje od 8 do 12 sati računa se pola dnevnice.${r?' Prazno polje znači da vrijedi opća cijena.':''}</p>`,'Spremi sve');
+    const cekam=pitaj(r?'Posebne cijene: '+ime:'Opće cijene',`<div id="q-cij">${vrste([...kljucevi]).map(redak).join('')}</div><label class="lab" for="q-nz">Dodaj zemlju za dnevnicu</label><select class="txt" id="q-nz"></select><label class="lab" for="q-od">Nove cijene vrijede od</label><input class="txt" id="q-od" name="od" type="date" value="${esc(v.od)}" required><p class="dim">Iznosi su u eurima. Datum može biti i u prošlosti: dani od tog datuma ponovno se obračunaju, a raniji ostaju kao dosad. Za izbivanje od 8 do 12 sati računa se pola dnevnice.${r?' Prazno polje znači da vrijedi opća cijena. Po danu: isti iznos za svaki dan s gažom, bez obzira na sate. Po gaži: jedan iznos za cijelu gažu, i kad traje više dana, zato radnik u terminu mora odabrati gažu.':''}</p>`,'Spremi sve');
     const popis=()=>{$('q-nz').innerHTML='<option value="">Odaberi zemlju</option>'+zemljeOpt();for(const o of[...$('q-nz').options])if(kljucevi.has(o.value))o.remove()};popis();
     $('q-nz').onchange=()=>{const z=$('q-nz').value;if(!z)return;kljucevi.add(z);prije[polje('d',z)]='';$('q-cij').insertAdjacentHTML('beforeend',redak(vrste([z])[2]));popis();$('q-'+polje('d',z)).focus()};
     $('q-od').onchange=()=>{ // iznosi koje nisi mijenjao prate datum
-      const d=$('q-od').value,stari={...prije};if(d<'2000-01-01')return;upisi(d);
+      const d=$('q-od').value,stari={...prije},stariN=prijeN;if(d<'2000-01-01')return;upisi(d);
       for(const k in prije){const e=$('q-'+k);if(e&&e.value.trim()===stari[k])e.value=prije[k]}
+      if(r&&$('q-nacin').value===stariN)$('q-nacin').value=prijeN;
     };
     const f=await cekam;if(!f)return spremljeno;v=f;
     if(f.od<'2000-01-01'){toast('Datum nije ispravan.');continue}
@@ -916,9 +921,9 @@ async function urediCijene(r,ime){
       const t=(f[polje(k,z)]||'').trim(),p=prije[polje(k,z)];
       if(!t){if(p){if(r)brisi.push([n,cijeneOd(r,k,z)]);else gr=n+': opća cijena ne može biti prazna. Za brisanje koristi „Obriši” na popisu.'}continue}
       const i=novac(t);if(isNaN(i)){gr=n+': upiši iznos, npr. 12,50.';break}
-      const sad=naDan(k,z,f.od);if(sad&&+sad.iznos===i)continue;
-      const l=cijeneOd(r,k,z).filter(c=>c.od>f.od).reverse(),isto=[];while(l.length&&+l[0].iznos===i)isto.push(l.shift());
-      const nova=!p||i!==novac(p);novo.push({k,z,n,i,isto,ima:!!(sad||isto.length||l.length),stare:nova?l.filter(c=>c.od<=danas):[],buduca:nova&&l.find(c=>c.od>danas)});
+      const kat=k==='g'&&r?f.nacin:k,ista=c=>+c.iznos===i&&c.kategorija===kat,sad=naDan(k,z,f.od);if(sad&&ista(sad))continue;
+      const l=cijeneOd(r,k,z).filter(c=>c.od>f.od).reverse(),isto=[];while(l.length&&ista(l[0]))isto.push(l.shift());
+      const nova=!p||i!==novac(p)||k==='g'&&kat!==(r?prijeN:'g');novo.push({k:kat,z,n:kat.length>1||k==='g'&&r?n+', '+PO[kat]:n,i,isto,ima:!!(sad||isto.length||l.length),stare:nova?l.filter(c=>c.od<=danas):[],buduca:nova&&l.find(c=>c.od>danas)});
     }
     if(!gr&&!novo.length&&!brisi.length)gr='Ništa nije promijenjeno.';
     if(gr){toast(gr);continue}
