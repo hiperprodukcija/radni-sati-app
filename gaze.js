@@ -1,5 +1,6 @@
-/* ---------- gaže iz kalendara ---------- */
+/* ---------- gaže iz Rentmana ---------- */
 // S.gaze = {l:[{id,n,od,do,s?,x?}],v}: s = vodi se pod drugom gažom, x = ne nudi se za odabir. Popis je spremljen i za rad bez interneta.
+const izGaza=j=>({l:j.gaze,uspjelo:j.uspjelo,greska:j.greska,r:j.raspored||[],povezan:!!j.povezan,nepovezani:j.nepovezani||[]});
 const gazePopis=()=>S.gaze?S.gaze.l:[];
 function gazaId(id){const g=gazePopis().find(q=>q.id===id);return g&&g.s||id}
 const gaza=id=>gazePopis().find(q=>q.id===gazaId(id));
@@ -15,7 +16,7 @@ function gazeZa(od,doo){
 const gazeDana=z=>[...new Set(popisT(z.g_vr).filter(t=>t.gaza).map(t=>nazivG(t.gaza)))].join(', ');
 const gazeHtml=z=>{const t=gazeDana(z);return t?`<p class="dim">Gaža: ${esc(t)}</p>`:''};
 let gazeRad=null,gazePromjena=()=>{};
-// Baza po potrebi u pozadini provjeri kalendar, pa se popis nakon par sekundi pročita ponovno.
+// Baza po potrebi u pozadini provjeri Rentman, pa se popis nakon par sekundi pročita ponovno.
 function ucitajGaze(odmah){
   return gazeRad??=(async()=>{
     try{
@@ -23,7 +24,7 @@ function ucitajGaze(odmah){
         if(cekaj)await new Promise(r=>setTimeout(r,cekaj));
         const id=S.ja&&S.ja.id,j=await rpc('gaze',{p_osvjezi:!!odmah&&!cekaj});if(!S.ja||S.ja.id!==id)return;
         const novo=JSON.stringify(j.gaze)!==JSON.stringify(gazePopis()),svjeze=j.uspjelo!==(S.gaze&&S.gaze.uspjelo);
-        S.gaze={l:j.gaze,uspjelo:j.uspjelo,greska:j.greska};zapamti();
+        S.gaze=izGaza(j);zapamti();crtajRaspored();
         if(novo||!cekaj||svjeze){gazePromjena();crtajDanGaze();if(novo&&ekran==='izv'&&izvR)crtajIzv();if(novo&&ekran==='dan'&&!$('dlg').open&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))crtajDan()}
         if(!j.trazim&&!cekaj||cekaj&&svjeze)break;
       }
@@ -41,7 +42,7 @@ function gazaOpcije(k,sad){
 }
 const gazaPolje=(k,sad)=>`<label class="lab" for="q-gz">Koja gaža?</label><select class="txt" id="q-gz">${gazaOpcije(k,sad)}</select><p class="dim gz-o"><span id="q-gzs"></span><button type="button" class="link" id="q-gzo">Osvježi popis</button></p>`;
 function gazaVezi(k,v){
-  const s=$('q-gz'),stanje=()=>{$('q-gzs').textContent=gazeRad?'Provjeravam kalendar...':gazeZa(k||danas,k||danas).length?'':'U kalendaru nema gaže za taj dan.'};
+  const s=$('q-gz'),stanje=()=>{$('q-gzs').textContent=gazeRad?'Provjeravam Rentman...':gazeZa(k||danas,k||danas).length?'':'U Rentmanu nema tvoje gaže za taj dan.'};
   s.onchange=()=>{if(s.value)v.gaza=s.value;else delete v.gaza};
   gazePromjena=()=>{if($('q-gz')!==s)return;s.innerHTML=gazaOpcije(k,v.gaza);stanje()};
   const osv=odmah=>{const p=ucitajGaze(odmah);stanje();p.then(()=>{if($('q-gz')===s)stanje()})};
@@ -90,32 +91,32 @@ function tekstGaza(id){
 /* popis za administratora */
 function crtajGaze(){
   const svi=[...gazePopis()].filter(g=>!g.s&&g.od>=pomak(danas,-90)).sort((a,b)=>a.od<b.od?-1:a.od>b.od?1:0),l=svi.filter(g=>!g.nestala),nest=svi.filter(g=>g.nestala),sad=l.filter(g=>g.do>=danas),prije=l.filter(g=>g.do<danas).reverse();
-  const red=g=>{const sp=gazePopis().filter(q=>q.s===g.id);return`<div class="kart gz${g.x?' nije':''}"><div class="gl"><span>${esc(g.n)}<br><span class="dim">${rasponG(g)}${g.nestala?', obrisana iz kalendara':g.x?', nije gaža':''}${g.rucna?', dodana ručno':''}${g.kal?', u kalendaru: '+esc(g.kal):''}</span></span></div>${sp.map(q=>`<p class="dim">+ ${esc(q.n)}, ${rasponG(q)} <button class="link" data-odvoji="${q.id}">Odvoji</button></p>`).join('')}<div class="dva-l"><button class="link" data-gzu="${g.id}">Uredi</button>${g.nestala?'':`<button class="link" data-gzp="${g.id}">${g.x?'Ipak je gaža':'Nije gaža'}</button>`}${g.x?'':`<button class="link" data-gzs="${g.id}">Spoji</button>`}</div></div>`};
+  const red=g=>{const sp=gazePopis().filter(q=>q.s===g.id);return`<div class="kart gz${g.x?' nije':''}"><div class="gl"><span>${esc(g.n)}<br><span class="dim">${rasponG(g)}${g.nestala?', nema je više u Rentmanu':g.x?', nije gaža':''}${g.rucna?', dodana ručno':''}${g.kal?', u Rentmanu: '+esc(g.kal):''}</span></span></div>${sp.map(q=>`<p class="dim">+ ${esc(q.n)}, ${rasponG(q)} <button class="link" data-odvoji="${q.id}">Odvoji</button></p>`).join('')}<div class="dva-l"><button class="link" data-gzu="${g.id}">Uredi</button>${g.nestala?'':`<button class="link" data-gzp="${g.id}">${g.x?'Ipak je gaža':'Nije gaža'}</button>`}${g.x?'':`<button class="link" data-gzs="${g.id}">Spoji</button>`}</div></div>`};
   const v=S.gaze&&S.gaze.uspjelo;
-  $('gz-stanje').textContent=(v?'Kalendar pročitan '+vrijeme(v)+'.':'Kalendar još nije pročitan.')+(S.gaze&&S.gaze.greska?' '+S.gaze.greska:'');
+  $('gz-stanje').textContent=(v?'Rentman pročitan '+vrijeme(v)+'.':'Rentman još nije pročitan.')+(S.gaze&&S.gaze.greska?' '+S.gaze.greska:'')+(v&&S.gaze.nepovezani.length?' Bez rasporeda jer njihov e-mail nije u Rentmanu: '+S.gaze.nepovezani.join(', ')+'.':'');
   $('gz-lista').innerHTML=(l.length?'':'<p class="prazno">Još nema gaža.</p>')+(sad.length?'<h2>Danas i dalje</h2>'+sad.map(red).join(''):'')+(prije.length?'<h2>Prošle</h2>'+prije.map(red).join(''):'')
-    // Obrisane u kalendaru radnici ne vide; ostaju ovdje zbog već upisanih sati.
-    +(nest.length?`<details class="clan skup" id="gz-nest"><summary><b>Obrisane iz kalendara (${nest.length})</b></summary><p class="dim">Radnici ih više ne mogu odabrati. Naziv ostaje uz sate koji su na njih već upisani.</p>${nest.map(red).join('')}</details>`:'');
+    // Gaže kojih više nema u Rentmanu radnici ne vide; ostaju ovdje zbog već upisanih sati.
+    +(nest.length?`<details class="clan skup" id="gz-nest"><summary><b>Nema ih više u Rentmanu (${nest.length})</b></summary><p class="dim">Radnici ih više ne mogu odabrati. Naziv ostaje uz sate koji su na njih već upisani.</p>${nest.map(red).join('')}</details>`:'');
 }
 function otvoriGaze(){pokazi('gaze');crtajGaze();gazePromjena=()=>{if(ekran==='gaze')crtajGaze()};ucitajGaze(false)}
 $('i-gaze').onclick=otvoriGaze;$('gz-natrag').onclick=()=>pokazi('izv');
 $('gz-osvjezi').onclick=()=>{gazePromjena=()=>{if(ekran==='gaze')crtajGaze()};radi($('gz-osvjezi'),async()=>{
-  // Kaže što se promijenilo, da se vidi da je kalendar stvarno pročitan.
+  // Kaže što se promijenilo, da se vidi da je Rentman stvarno pročitan.
   if(gazeRad)await gazeRad;const m=()=>new Map(gazePopis().map(g=>[g.id,g])),a=m(),v=S.gaze&&S.gaze.uspjelo;await ucitajGaze(true);if(!S.gaze)return;
-  if(S.gaze.uspjelo===v)return toast(S.gaze.greska||'Kalendar je upravo pročitan. Pokušaj ponovno za pola minute.');
+  if(S.gaze.uspjelo===v)return toast(S.gaze.greska||'Rentman je upravo pročitan. Pokušaj ponovno za pola minute.');
   const b=m(),n=[...b.values()].filter(g=>!a.has(g.id)&&!g.nestala).length,o=[...b.values()].filter(g=>g.nestala&&a.has(g.id)&&!a.get(g.id).nestala).length,i=[...b.values()].filter(g=>{const p=a.get(g.id);return p&&!g.nestala&&(p.n!==g.n||p.od!==g.od||p.do!==g.do||p.nestala)}).length;
-  toast('Kalendar je osvježen: '+([n&&'novo '+n,i&&'promijenjeno '+i,o&&'obrisano '+o].filter(Boolean).join(', ')||'nema promjena')+'.');
+  toast('Osvježeno iz Rentmana: '+([n&&'novo '+n,i&&'promijenjeno '+i,o&&'obrisano '+o].filter(Boolean).join(', ')||'nema promjena')+'.');
 })};
 async function urediGazu(g){
   const id=g?g.id:noviId(),kal=g&&!g.rucna;let v=g?{n:g.n,od:g.od,do:g.do}:{n:'',od:danas,do:danas};
   for(;;){
-    const f=await pitaj(g?'Uredi gažu':'Nova gaža',`<label class="lab" for="q-n">Naziv</label><input class="txt" id="q-n" name="n" maxlength="120" value="${esc(v.n)}" ${kal?'':'required'} autocomplete="off">${kal?'<p class="dim">Ovdje mijenjaš samo naziv u aplikaciji. Ako ga obrišeš, vraća se naziv iz kalendara. Datume promijeni u kalendaru.</p>':`<div class="dva"><div><label class="lab" for="q-od">Od</label><input class="txt" id="q-od" name="od" type="date" value="${esc(v.od)}" required></div><div><label class="lab" for="q-do">Do</label><input class="txt" id="q-do" name="do" type="date" value="${esc(v.do)}" required></div></div>`}`);
+    const f=await pitaj(g?'Uredi gažu':'Nova gaža',`<label class="lab" for="q-n">Naziv</label><input class="txt" id="q-n" name="n" maxlength="120" value="${esc(v.n)}" ${kal?'':'required'} autocomplete="off">${kal?'<p class="dim">Ovdje mijenjaš samo naziv u aplikaciji. Ako ga obrišeš, vraća se naziv iz Rentmana. Datume promijeni u Rentmanu.</p>':`<div class="dva"><div><label class="lab" for="q-od">Od</label><input class="txt" id="q-od" name="od" type="date" value="${esc(v.od)}" required></div><div><label class="lab" for="q-do">Do</label><input class="txt" id="q-do" name="do" type="date" value="${esc(v.do)}" required></div></div>`}`);
     if(!f)return;v={...v,...f};
     try{await rpc('admin_gaza',{p_id:id,p_naziv:v.n,p_od:v.od,p_do:v.do});toast('Gaža je spremljena.');return ponovoGaze()}
     catch(e){if(e instanceof Odjavljen)throw e;toast(e.message)}
   }
 }
-async function ponovoGaze(){if(gazeRad)await gazeRad;const j=await rpc('gaze');S.gaze={l:j.gaze,uspjelo:j.uspjelo,greska:j.greska};zapamti();if(ekran==='gaze')crtajGaze()}
+async function ponovoGaze(){if(gazeRad)await gazeRad;const j=await rpc('gaze');S.gaze=izGaza(j);zapamti();if(ekran==='gaze')crtajGaze()}
 $('gz-nova').onclick=()=>radi($('gz-nova'),()=>urediGazu(null));
 $('gz-lista').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;const s=b.dataset,g=gazePopis().find(q=>q.id===(s.gzu||s.gzp||s.gzs||s.odvoji));if(!g)return;

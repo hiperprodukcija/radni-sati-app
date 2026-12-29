@@ -247,6 +247,9 @@ dialog .txt{background:var(--bg)}
 dialog .gumbi{justify-content:flex-end;margin-top:18px}
 .znak{background:var(--acc);color:var(--ink);border-radius:10px;padding:0 7px;margin-left:6px;font-size:14px;font-weight:700}
 details summary{min-height:44px;display:flex;align-items:center;color:var(--dim);text-decoration:underline;text-underline-offset:4px}
+.ras-s{display:block;width:100%;text-align:left}
+.ras-s b,.ras-d b{display:block;overflow-wrap:anywhere}
+.ras-d{border-left:4px solid var(--acc)}
 .prazno{color:var(--dim);padding:20px 0}
 </style>
 </head>
@@ -279,6 +282,7 @@ details summary{min-height:44px;display:flex;align-items:center;color:var(--dim)
 <main id="v-dan" hidden>
   <div class="nav"><button id="d-prije" aria-label="Prethodni dan">‹</button><div><strong id="d-naziv"></strong><span id="d-datum"></span></div><button id="d-poslije" aria-label="Sljedeći dan">›</button></div>
   <div class="gumbi" id="d-brzo"><button id="d-jucer">Jučer</button><button id="d-danas">Danas</button><button id="d-kal" aria-haspopup="dialog">Kalendar</button></div>
+  <button class="kart ras-s" id="d-raspored" hidden></button>
   <div id="d-pregled"></div>
   <div id="d-forma"><div id="polja"></div>
   <details class="clan skup skl" id="nap-b"><summary><b>Napomena</b><span class="dim" id="nap-k"></span></summary>
@@ -296,7 +300,14 @@ details summary{min-height:44px;display:flex;align-items:center;color:var(--dim)
   <button class="main" id="spremi"></button>
   <button class="main sek" id="otkljucaj"></button>
   <div class="gumbi"><button class="opasno" id="resetiraj" hidden>Resetiraj dan</button></div>
-  <div class="gumbi"><button id="moji-dani">Zadnji dani</button><button id="moj-mj">Moj mjesec</button></div>
+  <div class="gumbi"><button id="moj-ras">Moj raspored</button><button id="moji-dani">Zadnji dani</button><button id="moj-mj">Moj mjesec</button></div>
+</main>
+<main id="v-raspored" hidden>
+  <button class="link" data-natrag>‹ Natrag na upis</button>
+  <h2>Moj raspored</h2>
+  <p class="dim" id="ra-stanje" role="status" style="margin:0 0 10px"></p>
+  <div class="gumbi"><button id="ra-osvjezi">Osvježi</button></div>
+  <div id="ra-lista"></div>
 </main>
 <main id="v-dani" hidden>
   <button class="link" data-natrag>‹ Natrag na upis</button>
@@ -337,7 +348,7 @@ details summary{min-height:44px;display:flex;align-items:center;color:var(--dim)
   <fieldset class="izbor" id="i-izbor"><legend class="lab">Korisnici</legend><div id="i-ljudi"></div></fieldset>
   <div id="i-sadrzaj"></div>
   <h2>Gaže</h2>
-  <p class="dim" style="margin:0">Popis dolazi iz Google kalendara. Naziv sa znakom # nije gaža.</p>
+  <p class="dim" style="margin:0">Popis dolazi iz Rentmana: projekti na kojima je upisana funkcija za ekipu. Projekt sa znakom # u nazivu se ne prenosi.</p>
   <button class="main sek" id="i-gaze">Popis gaža</button>
   <h2>Sigurnosna kopija</h2>
   <p class="dim" style="margin:0">Svi upisi, troškovi, isplate i cijene svih ljudi u jednoj Excel datoteci.</p>
@@ -348,7 +359,7 @@ details summary{min-height:44px;display:flex;align-items:center;color:var(--dim)
   <button class="link" id="gz-natrag">‹ Natrag na izvještaj</button>
   <h2>Gaže</h2>
   <p class="dim" id="gz-stanje" role="status" style="margin:0 0 10px"></p>
-  <div class="gumbi"><button id="gz-osvjezi">Osvježi iz kalendara</button><button id="gz-nova">Dodaj gažu</button></div>
+  <div class="gumbi"><button id="gz-osvjezi">Osvježi iz Rentmana</button><button id="gz-nova">Dodaj gažu</button></div>
   <div id="gz-lista"></div>
 </main>
 <main id="v-isplate" hidden><div id="s-sadrzaj"></div></main>
@@ -362,6 +373,7 @@ details summary{min-height:44px;display:flex;align-items:center;color:var(--dim)
 <script src="gaze.js"></script>
 <script src="putovi.js"></script>
 <script src="privatnost.js"></script>
+<script src="raspored.js"></script>
 <script src="obavijesti.js"></script>
 <script src="excel.js"></script>
 </body>

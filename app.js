@@ -1,5 +1,5 @@
 'use strict';
-const VERZIJA=14; // baza javlja najnoviju; ako je ova manja, aplikacija traži osvježavanje
+const VERZIJA=15; // baza javlja najnoviju; ako je ova manja, aplikacija traži osvježavanje
 const KAT=[['g','Gaža'],['s','Skladište']];
 const TRAJ={pola:'8 do 12 sati',puna:'Više od 12 sati'};
 const ZEMLJE='AD AE AL AM AR AT AU AZ BA BD BE BG BH BO BR BY CA CH CL CN CO CR CU CY CZ DE DK DO DZ EC EE EG ES ET FI FR GB GE GR HK HU ID IE IL IN IQ IR IS IT JM JO JP KE KG KR KW KZ LB LI LK LT LU LV LY MA MC MD ME MK MN MT MX MY NG NL NO NP NZ OM PA PE PH PK PL PT PY QA RO RS RU SA SE SG SI SK SM SN TH TJ TM TN TR TW TZ UA US UY UZ VE VN XK ZA'.split(' ');
@@ -89,24 +89,25 @@ function pitaj(naslov,html,gumb='Spremi'){
 /* ---------- ekrani ---------- */
 let ekran='',dan,mj,registracija=false,danas=kljuc(new Date()),mojiMj=S.sati||{};
 const jeAdmin=()=>S.ja&&S.ja.uloga==='admin';
-const TAB=()=>jeAdmin()?[['novosti','Novosti'],['izv','Izvještaj'],['isplate','Isplate'],['ekipa','Ekipa'],['dan','Moj upis']]:[['dan','Upis'],['dani','Dani'],['mj','Mjesec'],['poruke','Poruke']];
+const TAB=()=>jeAdmin()?[['novosti','Novosti'],['izv','Izvještaj'],['isplate','Isplate'],['ekipa','Ekipa'],['dan','Moj upis']]:[['dan','Upis'],['raspored','Raspored'],['dani','Dani'],['mj','Mjesec'],['poruke','Poruke']];
 let naCekanju=0;
 const znak=k=>!S.ja?0:k==='novosti'?naCekanju+(S.ja.neprocitano||0):k==='poruke'?S.ja.neprocitano||0:0;
 function tabovi(){
   $('tabs').hidden=ekran==='prijava'||ekran==='ceka';
-  $('tabs').innerHTML=TAB().map(([k,n])=>`<button data-t="${k}"${k===(jeAdmin()&&({mj:'dan',dani:'dan',poruke:'novosti',razgovor:'novosti',izvdan:'izv',gaze:'izv'})[ekran]||(ekran==='razgovor'?'poruke':ekran))?' aria-current="page"':''}>${n}${znak(k)?`<span class="znak">${znak(k)}</span>`:''}</button>`).join('');
+  $('tabs').innerHTML=TAB().map(([k,n])=>`<button data-t="${k}"${k===(jeAdmin()&&({mj:'dan',dani:'dan',raspored:'dan',poruke:'novosti',razgovor:'novosti',izvdan:'izv',gaze:'izv'})[ekran]||(ekran==='razgovor'?'poruke':ekran))?' aria-current="page"':''}>${n}${znak(k)?`<span class="znak">${znak(k)}</span>`:''}</button>`).join('');
 }
 $('tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;otvNov.clear();if(b.dataset.t==='dan'){dan=danas;otkljucan=null}if(b.dataset.t==='mj')mj=danas.slice(0,7);pokazi(b.dataset.t)};
 const zaglavlje=()=>{$('ime').innerHTML=S.ja?av(S.ja.id,S.ja.ime)+`<span>${esc(S.ja.ime)}</span>`:'Odjava'};
 function pokazi(e){
   if(e==='poruke'&&!jeAdmin()){razgId=S.ja.id;e='razgovor'}
   const iz=ekran;ekran=e;
-  for(const x of['prijava','ceka','dan','dani','mj','profil','poruke','razgovor','izvdan','novosti','izv','gaze','isplate','ekipa'])$('v-'+x).hidden=x!==e;
+  for(const x of['prijava','ceka','dan','raspored','dani','mj','profil','poruke','razgovor','izvdan','novosti','izv','gaze','isplate','ekipa'])$('v-'+x).hidden=x!==e;
   $('ime').hidden=e==='prijava';zaglavlje();
   tabovi();scrollTo(0,0);crtajObav();
   if(e==='prijava')crtajPrijavu();
-  if(e==='dan'){ucitajGaze(false);sklopi();dan??=danas;crtajDan();ucitajMj(dan.slice(0,7))}
+  if(e==='dan'){crtajRaspored();ucitajGaze(false);sklopi();dan??=danas;crtajDan();ucitajMj(dan.slice(0,7))}
   if(e==='mj'){mj??=danas.slice(0,7);crtajMj();ucitajMj(mj)}
+  if(e==='raspored')otvoriRaspored();
   if(e==='dani')ucitajDane();
   if(e==='profil')ucitajProfil();
   if(e==='poruke')ucitajPoruke();
@@ -167,7 +168,7 @@ async function odjava(){
   if(S.ja&&S.zadnji)S.zadnji.ime=S.ja.ime;
   const t=S.sesija&&S.sesija.a;S.sesija=null;S.ja=null;S.gaze=null;S.sati=mojiMj={};naCekanju=0;zapamti();pokazi('prijava');
   slike={};nov=izv=izvR=izvDan=razgId=prof=null;nacrtPoruke={};$('rz-t').value='';odabrani=new Set();$('f-raz').value=$('f-kat').value='';$('f-kor').innerHTML='<option value="">Svi</option>';
-  for(const x of['pr-sadrzaj','po-sadrzaj','rz-lista','rz-naslov','iz-dan-sadrzaj','n-gore','n-dolje','i-sadrzaj','i-ljudi','s-sadrzaj','e-sadrzaj','dani-lista','mj-sadrzaj'])$(x).innerHTML='';
+  for(const x of['pr-sadrzaj','po-sadrzaj','rz-lista','rz-naslov','iz-dan-sadrzaj','n-gore','n-dolje','i-sadrzaj','i-ljudi','s-sadrzaj','e-sadrzaj','dani-lista','mj-sadrzaj','ra-lista','d-raspored'])$(x).innerHTML='';
   dani=null;javiMobitelu();
   // Uređaj se prvo odjavi, da obavijesti ne stižu nakon odjave.
   const u=S.uredaj;S.uredaj=null;obavZa=null;zapamti();
@@ -1098,6 +1099,6 @@ window.natrag=()=>{
   if(ekran==='profil'&&prosli&&prosli!=='profil'){pokazi(prosli);return true}
   if(ekran==='izvdan'||ekran==='gaze'){pokazi('izv');return true}
   if(ekran==='razgovor'&&jeAdmin()){pokazi(prosliRazg||'poruke');return true}
-  const p=jeAdmin()&&!['mj','dani'].includes(ekran)?'novosti':'dan';
+  const p=jeAdmin()&&!['mj','dani','raspored'].includes(ekran)?'novosti':'dan';
   if(['prijava','ceka',p].includes(ekran))return false;pokazi(p);return true;
 };
