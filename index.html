@@ -175,6 +175,14 @@ dialog{max-height:92vh;overflow:auto}
 .obl.ja .dim{color:#c3cdd2}
 #rz-pisi{position:sticky;bottom:64px;display:flex;gap:8px;align-items:stretch;background:var(--bg);padding:10px 0 14px}
 #rz-pisi[hidden]{display:none}
+#q-p0[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--acc);font-weight:700}
+#pu-r .gl{display:flex;justify-content:space-between;gap:12px;margin-top:10px}
+#n-gore>.gl{display:flex;margin:12px 0 6px}#n-gore>.gl .osoba{flex-direction:row}
+.ruta{display:grid;grid-template-columns:1fr auto;gap:2px 12px;color:var(--dim);font-size:15px;margin:8px 0}
+.granica{display:grid;grid-template-columns:1fr auto;gap:8px;margin:0 0 14px}.granica [data-z]{grid-column:1/-1}
+.granica input,#pu-a,#pu-b{min-width:0;width:100%}
+.stavka{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:8px 0}.stavka small{display:block;color:var(--dim)}.stavka select{width:auto;flex:none}
+#q-p0[aria-pressed=true]::before{content:"✓ "}
 #rz-pisi textarea{flex:1;min-width:0;resize:none}
 #rz-pisi .main{width:auto;margin:0;padding:0 16px}
 .dan>span{flex:1}
@@ -277,6 +285,7 @@ details summary{min-height:44px;display:flex;align-items:center;color:var(--dim)
   <div class="row"><label for="p-dt">Izbivanje<small>trajanje</small></label><select class="txt" id="p-dt"></select></div>
   <div class="row" id="zemlja"><label for="p-dz">Zemlja</label><select class="txt" id="p-dz"></select></div>
   <div class="row" id="obroci"><label for="p-ob">Osigurani obroci<small>plaća ih firma</small></label><select class="txt" id="p-ob"></select></div></details></div>
+  <details class="clan skup skl" id="d-putovi"><summary><b>Put i dnevnice</b><span class="dim" id="pu-k"></span></summary><p class="dim" style="margin:0">Upiši put nakon povratka. Dnevnice se računaju same.</p><div id="pu-lista"></div><div class="gumbi" style="margin-bottom:14px"><button id="pu-novi">Novi put</button></div></details>
   <details class="clan skup skl" id="d-troskovi"><summary><b>Ostalo</b><span class="dim" id="tr-k"></span></summary><p class="dim" style="margin:0">Troškovi koje si platio iz svog džepa.</p><div id="t-lista"></div><div class="gumbi" style="margin-bottom:14px"><button id="dodaj-t">Dodaj trošak</button></div></details>
   <div id="d-kraj"><div id="kasni"><label class="lab" for="razlog">Razlog (obavezno)</label>
   <textarea id="razlog" rows="2" maxlength="300"></textarea>
@@ -348,6 +357,7 @@ details summary{min-height:44px;display:flex;align-items:center;color:var(--dim)
 <script src="config.js"></script>
 <script src="app.js"></script>
 <script src="gaze.js"></script>
+<script src="putovi.js"></script>
 <script src="obavijesti.js"></script>
 <script src="excel.js"></script>
 </body>
