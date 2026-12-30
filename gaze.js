@@ -55,11 +55,11 @@ function gazaVezi(k,v){
 function poGazama(ljudi){
   const m=new Map(),red=(id,p)=>{if(!m.has(id))m.set(id,{id,ljudi:new Map()});const l=m.get(id).ljudi;if(!l.has(p.id))l.set(p.id,{id:p.id,ime:p.ime,h:0,g:0,d:0,dani:new Set()});return l.get(p.id)};
   for(const p of ljudi)for(const x of p.dani){
-    const t=popisT(x.g_vr),c=v=>Math.round(v*100);let ost=c(x.iznos_g);
+    const t=popisT(x.g_vr),c=v=>Math.round(v*100),izG=c(x.iznos_g)+c(x.iznos_dod_g||0);let ost=izG; // s dodacima, razmjerno satima
     if(+x.g&&!t.length){const r=red('',p);r.h+=+x.g;r.g+=ost;r.dani.add(x.datum)}
     const nove=new Set((x.gaze_nove||[]).map(gazaId)),po=nove.size?Math.round(ost/nove.size):0; // po gaži: cijeli iznos ide gaži koja se taj dan plaća
     const hT={};for(const y of terminiDana(x))if(y.k==='g')hT[y.i]=y.r.sati;
-    t.forEach((v,i)=>{const h=hT[i],z=x.nacin==='gg'?(v.gaza&&nove.delete(gazaId(v.gaza))?po:0):i===t.length-1?ost:Math.round(c(x.iznos_g)*h/+x.g);ost-=z;const r=red(v.gaza?gazaId(v.gaza):'',p);r.h+=h;r.g+=z;r.dani.add(x.datum)});
+    t.forEach((v,i)=>{const h=hT[i],z=x.nacin==='gg'?(v.gaza&&nove.delete(gazaId(v.gaza))?po:0):i===t.length-1?ost:Math.round(izG*h/+x.g);ost-=z;const r=red(v.gaza?gazaId(v.gaza):'',p);r.h+=h;r.g+=z;r.dani.add(x.datum)});
     const g=[...new Set(t.map(v=>v.gaza?gazaId(v.gaza):''))];
     if(x.dt&&g.length===1&&g[0]){const r=red(g[0],p);r.d+=c(x.iznos_d)}
   }
@@ -74,7 +74,7 @@ function izvGazaHtml(){
   const l=poGazama(izv.ljudi);
   if(!l.length)return'<p class="prazno">U ovom razdoblju nema upisanih sati gaže.</p>';
   const n=l.filter(q=>q.id).length,bez=izv.ljudi.some(p=>p.dani.some(x=>x.bez_cijene&&+x.g)),dn=dnevniceViseGaza(izv.ljudi);
-  return`<div class="sum" style="margin-top:14px"><div class="all prvi"><span>Trošak rada na gažama</span><span>${eur(cent(l))}</span></div></div><p class="dim">Broj gaža: ${n}, sati: ${br(l.reduce((a,q)=>a+q.h,0))}. Uključeni su svi ljudi, sati gaže i dnevnice. Skladište i troškovi pod „Ostalo” nisu uključeni.</p>${dn?`<p class="upoz">Još ${eur(dn)} dnevnica nije pribrojeno, jer je u tim danima bilo više gaža.</p>`:''}${bez?'<p class="upoz">Za dio upisa nema cijene, pa iznos nije potpun.</p>':''}`
+  return`<div class="sum" style="margin-top:14px"><div class="all prvi"><span>Trošak rada na gažama</span><span>${eur(cent(l))}</span></div></div><p class="dim">Broj gaža: ${n}, sati: ${br(l.reduce((a,q)=>a+q.h,0))}. Uključeni su svi ljudi, sati gaže s dodacima i dnevnice. Skladište i troškovi pod „Ostalo” nisu uključeni.</p>${dn?`<p class="upoz">Još ${eur(dn)} dnevnica nije pribrojeno, jer je u tim danima bilo više gaža.</p>`:''}${bez?'<p class="upoz">Za dio upisa nema cijene, pa iznos nije potpun.</p>':''}${izv.ljudi.some(p=>p.dodFali)?`<p class="upoz">${DOD_FALI}</p>`:''}`
     +'<button class="main" id="i-salji">Podijeli izvještaj</button><button class="main sek" id="i-excel" style="margin-top:0">Preuzmi Excel</button>'
     +l.map(q=>`<details class="kart clan" data-gz="${q.id}"><summary><b>${esc(q.ime)}<small class="dim">${q.g?rasponG(q.g)+', ':''}${brojLj(q.ljudi.length)}, ${br(q.h)} h</small></b><span class="stanje">${eur(q.iznos)}</span></summary>${q.id?'':'<p class="dim">Gažu dodaješ u danu te osobe: Ekipa, Uredi dan, pa dodirni termin.</p>'}${q.ljudi.map(r=>`<div class="gl tanko"><span>${esc(r.ime)}<br><span class="dim">${br(r.h)} h${r.d?', dnevnice '+eur(r.d):''}<br>${daniG(r)}</span></span><span>${eur(r.iznos)}</span></div>`).join('')}<div class="gumbi"><button data-gzsalji="${q.id||'-'}">Podijeli</button></div></details>`).join('');
 }

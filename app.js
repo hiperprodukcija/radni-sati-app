@@ -1,5 +1,5 @@
 'use strict';
-const VERZIJA=19; // baza javlja najnoviju; ako je ova manja, aplikacija traži osvježavanje
+const VERZIJA=20; // baza javlja najnoviju; ako je ova manja, aplikacija traži osvježavanje
 const KAT=[['g','Gaža'],['s','Skladište']];
 const TRAJ={pola:'8 do 12 sati',puna:'Više od 12 sati'};
 const ZEMLJE='AD AE AL AM AR AT AU AZ BA BD BE BG BH BO BR BY CA CH CL CN CO CR CU CY CZ DE DK DO DZ EC EE EG ES ET FI FR GB GE GR HK HU ID IE IL IN IQ IR IS IT JM JO JP KE KG KR KW KZ LB LI LK LT LU LV LY MA MC MD ME MK MN MT MX MY NG NL NO NP NZ OM PA PE PH PK PL PT PY QA RO RS RU SA SE SG SI SK SM SN TH TJ TM TN TR TW TZ UA US UY UZ VE VN XK ZA'.split(' ');
@@ -658,8 +658,15 @@ function otvoriProfil(id){if(ekran==='razgovor'&&prosliRazg==='profil')return na
 const NACIN={g:'sat',gd:'dan',gg:'gaža'},PO={g:'po satu',gd:'po danu',gg:'po gaži'};
 const nacinOpis=x=>x.nacin==='gd'?', po danu':x.nacin==='gg'?', po gaži'+(!(x.gaze_nove||[]).length&&!x.bez_gaze?' (plaćena prvi dan)':''):'';
 const faliOpis=x=>x.bez_gaze?'Plaća se po gaži, a gaža nije odabrana u svakom terminu.':'Za dio upisa nema cijene.';
-const dijelovi=x=>[+x.g&&['gaža '+satiOpis(x,'g')+nacinOpis(x),x.iznos_g],+x.s&&['skladište '+satiOpis(x,'s'),x.iznos_s],x.dt&&[dnevnicaOpis(x),x.iznos_d],...(x.put||[]).map(q=>[stavkaOpis(q),q.eur])].filter(Boolean);
-const danHtml=x=>`<div class="dan-r"><div class="gl"><span>${datDan(x.datum)}</span><span>${eur(x.iznos)}</span></div>${dijelovi(x).map(([t,i])=>`<div class="gl tanko"><span>${esc(t)}</span><span>${eur(i)}</span></div>`).join('')}${gazeHtml(x)}${x.bez_cijene?`<p class="upoz">${faliOpis(x)}</p>`:''}${x.napomena?`<p class="dim">${esc(x.napomena)}</p>`:''}</div>`;
+// Dodaci na satnicu (noć, nedjelja, praznik, prekovremeni) računa baza; ako postotak ili satnica fali, ne pretpostavlja se nego piše.
+const DOD_IME={prek:'prekovremeni',noc:'noć',ned:'nedjelja',blag:'praznik'};
+const dodOpis=q=>`dodatak ${DOD_IME[q.vrsta]} ${br(q.sati)} h${q.posto===null?', postotak nije upisan':' po '+br(q.posto)+' %'}`;
+const dodFali=x=>{const f=x.dod_fali||[],p=f.filter(k=>DOD_IME[k]).map(k=>DOD_IME[k]);return[f.includes('ugovor')&&'Vrsta ugovora nije upisana, pa dodaci nisu uračunati.',p.length&&`Nije upisan postotak dodatka (${p.join(', ')}), pa nije uračunat.`,f.includes('satnica')&&'Gaža se ne plaća po satu, pa dodatak na nju nije uračunat.'].filter(Boolean).join(' ')};
+const dodUpoz=x=>{const t=dodFali(x);return t?`<p class="upoz">${t}</p>`:''};
+const cDod=l=>l.reduce((a,x)=>a+Math.round((x.iznos_dod||0)*100),0)/100;
+const DOD_FALI='Neki dodaci nisu uračunati, jer fali vrsta ugovora, postotak ili satnica.';
+const dijelovi=x=>[+x.g&&['gaža '+satiOpis(x,'g')+nacinOpis(x),x.iznos_g],+x.s&&['skladište '+satiOpis(x,'s'),x.iznos_s],x.dt&&[dnevnicaOpis(x),x.iznos_d],...(x.put||[]).map(q=>[stavkaOpis(q),q.eur]),...(x.dodaci||[]).map(q=>[dodOpis(q),q.eur])].filter(Boolean);
+const danHtml=x=>`<div class="dan-r"><div class="gl"><span>${datDan(x.datum)}</span><span>${eur(x.iznos)}</span></div>${dijelovi(x).map(([t,i])=>`<div class="gl tanko"><span>${esc(t)}</span><span>${eur(i)}</span></div>`).join('')}${gazeHtml(x)}${x.bez_cijene?`<p class="upoz">${faliOpis(x)}</p>`:''}${dodUpoz(x)}${x.napomena?`<p class="dim">${esc(x.napomena)}</p>`:''}</div>`;
 const trosakHtml=x=>`<div class="dan-r"><div class="gl"><span>${datDan(x.datum)}</span><span>${eur(x.iznos)}</span></div><p class="dim">Ostalo: ${esc(x.opis)}</p></div>`;
 const redIzn=(n,i)=>`<div class="gl tanko"><span>${n}</span><span>${eur(i)}</span></div>`;
 async function ucitajProfil(){
@@ -672,7 +679,7 @@ async function ucitajProfil(){
   const blok=(n,a,b)=>`<h2>${n}</h2><div class="sum">${zbrojHtml(zbroji(a,b))}<div class="all"><span>Zarađeno</span><span>${eur(cent([...a,...b]))}</span></div></div>`;
   e.innerHTML=`<div class="pr-glava">${av(o.id,o.ime)}<div><h2>${esc(o.ime)}</h2><p class="dim">${o.email?esc(o.email)+'<br>':''}${stanjeOsobe(o)}</p></div>${ja?'<button class="odjava" data-odjava>Odjavi se</button>':''}</div>
     <div class="gumbi">${jeAdmin()?`<button data-ime-uredi>Uredi ime</button>${o.obrisan?'':`<button data-slika>${slike[o.id]?'Promijeni sliku':'Dodaj sliku'}</button>`}${slike[o.id]?'<button data-bez-slike>Ukloni sliku</button>':''}<button data-dan-uredi="">Uredi dan</button><button data-tr-uredi="">Dodaj trošak</button>${ja||!o.aktivan?'':'<button data-pisi>Pošalji poruku</button>'}${ja||o.obrisan||!smijeNad(o)?'':'<button class="opasno" data-obrisi>Obriši korisnika</button>'}`:''}<button data-evid>Evidencija radnog vremena</button>${ja?'<button data-lozinka>Promijeni lozinku</button>':''}</div>${ja?'<h2>Obavijesti</h2><div class="kart" id="pr-obav"></div>':''}
-    <h2>Stanje</h2><div class="kart">${redIzn('Sati i dnevnice',rad)}${redIzn('Odobreni troškovi',tr)}${redIzn('Isplaćeno',ispl)}<div class="gl veliko"><span>${dug<0?'Preplaćeno':'Za isplatu'}</span><span>${eur(Math.abs(dug))}</span></div>${d.some(x=>x.bez_cijene)?'<p class="upoz">Za dio upisa nema cijene, pa stanje nije potpuno.</p>':''}</div>`
+    <h2>Stanje</h2><div class="kart">${redIzn('Sati i dnevnice',Math.round(rad*100-cDod(d)*100)/100)}${redIzn('Dodaci (noć, nedjelja, praznik, prekovremeni)',cDod(d))}${redIzn('Odobreni troškovi',tr)}${redIzn('Isplaćeno',ispl)}<div class="gl veliko"><span>${dug<0?'Preplaćeno':'Za isplatu'}</span><span>${eur(Math.abs(dug))}</span></div>${d.some(x=>x.bez_cijene)?'<p class="upoz">Za dio upisa nema cijene, pa stanje nije potpuno.</p>':''}${d.some(dodFali)?`<p class="upoz">${DOD_FALI}</p>`:''}</div>`
     +(p.zahtjevi.length||p.troskovi.length?`<h2>Čeka odobrenje</h2><div class="kart">${p.zahtjevi.map(z=>`<p>${datDan(z.datum)}: ${opis(z)}<br><span class="dim">Razlog: ${esc(z.razlog)}</span></p>`).join('')}${p.troskovi.map(trosakHtml).join('')}</div>`:'')
     +blok('Ovaj mjesec',um(d),um(t))+blok('Ukupno',d,t)
     +`<h2>Zadnji upisi</h2>${d.length?`<div class="kart">${d.slice(-10).reverse().map(x=>danHtml(x)+(jeAdmin()?`<div class="dva-l"><button class="link" data-dan-uredi="${x.datum}">Uredi</button>${smijeReset(o)&&(+x.g||+x.s||x.dt||x.napomena)?`<button class="link upoz" data-reset="${x.datum}">Resetiraj</button>`:''}</div>`:'')).join('')}</div>`:'<p class="prazno">Još nema upisa.</p>'}`
@@ -907,19 +914,19 @@ let izvNacin='ljudi';
 function nacinIzv(n){izvNacin=n;for(const b of $('i-nacin').children)b.setAttribute('aria-pressed',b.dataset.nacin===n);$('i-izbor').hidden=n==='gaze'}
 $('i-nacin').onclick=e=>{const b=e.target.closest('[data-nacin]');if(!b||b.dataset.nacin===izvNacin)return;nacinIzv(b.dataset.nacin);izvR?crtajIzv():ucitajIzv()};
 const izvLjudi=()=>izvNacin==='gaze'?nov.ljudi:nov.ljudi.filter(p=>odabrani.has(p.id));
-const poKat=p=>['g','s','d'].map(k=>p.dani.reduce((a,x)=>a+Math.round(x['iznos_'+k]*100),0)/100);
+const poKat=p=>['g','s','d','dod'].map(k=>p.dani.reduce((a,x)=>a+Math.round((x['iznos_'+k]||0)*100),0)/100);
 function crtajIzv(){
   if(!izvLjudi().length){izv=null;$('i-sadrzaj').innerHTML='<p class="prazno">Odaberi jednog ili više korisnika za prikaz izvještaja.</p>';return}
   const ljudi=izvLjudi().map(p=>{
     const dani=izvR.dani.filter(x=>x.radnik===p.id),tr=izvR.troskovi.filter(x=>x.radnik===p.id),u=zbroji(dani,tr);
-    return{id:p.id,ime:p.ime,dani,tr,u,iznos:cent([...dani,...tr]),fali:dani.some(x=>x.bez_cijene)};
+    return{id:p.id,ime:p.ime,dani,tr,u,iznos:cent([...dani,...tr]),fali:dani.some(x=>x.bez_cijene),dodFali:dani.some(dodFali)};
   }),d=ljudi.flatMap(p=>p.dani),t=ljudi.flatMap(p=>p.tr);
-  const izn=(p,x)=>{const[g,s,n]=poKat(p);return redIzn('Gaža',g)+redIzn('Skladište',s)+redIzn('Dnevnice',n)+redIzn('Ostalo (troškovi)',x)};
+  const izn=(p,x)=>{const[g,s,n,o]=poKat(p);return redIzn('Gaža',g)+redIzn('Skladište',s)+redIzn('Dnevnice',n)+redIzn('Dodaci',o)+redIzn('Ostalo (troškovi)',x)};
   izv={od:$('i-od').value,do:$('i-do').value,ukupno:cent(ljudi),ljudi};
   if(izvNacin==='gaze')return $('i-sadrzaj').innerHTML=izvGazaHtml();
   $('i-sadrzaj').innerHTML=(ljudi.length>1?`<h2>Ukupno odabrani (${ljudi.length})</h2><div class="sum">${zbrojHtml(zbroji(d,t))}</div><div class="kart">${izn({dani:d},cent(t))}<div class="gl veliko"><span>Ukupno</span><span>${eur(izv.ukupno)}</span></div></div>`:'')
     +'<button class="main" id="i-salji">Podijeli izvještaj</button><button class="main sek" id="i-excel" style="margin-top:0">Preuzmi Excel</button><button class="main sek" id="i-evid" style="margin-top:0">Evidencija po zakonu</button>'
-    +ljudi.map(p=>`<div class="kart"><div class="gl">${osobaHtml(p.id,p.ime)}<span>${eur(p.iznos)}</span></div>${p.dani.length||p.tr.length?`<p>${opisU(p.u)}</p>${izn(p,p.u.t)}${p.fali?'<p class="upoz">Za dio upisa nema cijene, pa iznos nije potpun.</p>':''}`:'<p class="dim">Nema upisa u ovom razdoblju.</p>'}</div>`).join('')
+    +ljudi.map(p=>`<div class="kart"><div class="gl">${osobaHtml(p.id,p.ime)}<span>${eur(p.iznos)}</span></div>${p.dani.length||p.tr.length?`<p>${opisU(p.u)}</p>${izn(p,p.u.t)}${p.fali?'<p class="upoz">Za dio upisa nema cijene, pa iznos nije potpun.</p>':''}${p.dodFali?`<p class="upoz">${DOD_FALI}</p>`:''}`:'<p class="dim">Nema upisa u ovom razdoblju.</p>'}</div>`).join('')
     +'<h2>Po danima</h2>'+redoviDana();
 }
 const skrati=t=>{const z=[...t.trim().replace(/\s+/g,' ')];return z.length>18?z.slice(0,18).join('').trimEnd()+'...':z.join('')};
@@ -934,7 +941,7 @@ function redoviDana(){
     const d=po.get(k),ime=`<b>${DANI[izK(k).getDay()].slice(0,3)} ${izK(k).getDate()}. ${izK(k).getMonth()+1}.</b>`;
     if(!d)return`<div class="dan prazan">${ime}<span class="dim">nije upisano</span></div>`;
     const t=jedan&&d.dani.length?opis(d.dani[0]):d.dani.length?opisU(zbroji(d.dani)):'samo troškovi';
-    return`<button class="dan" data-izvdan="${k}">${ime}<span>${esc(t)}${d.dani.length===1&&d.dani[0].napomena?`<small>Opis: ${esc(skrati(d.dani[0].napomena))}</small>`:''}${d.tr.length?`<small>troškovi ${eur(cent(d.tr))}</small>`:''}${jedan?'':`<small>${d.ljudi.size===1?'1 osoba':d.ljudi.size+' od '+izv.ljudi.length+' osoba'}</small>`}${d.dani.some(x=>x.bez_cijene)?'<small class="upoz">nedostaje cijena</small>':''}</span><strong>${eur(cent([...d.dani,...d.tr]))}</strong></button>`;
+    return`<button class="dan" data-izvdan="${k}">${ime}<span>${esc(t)}${d.dani.length===1&&d.dani[0].napomena?`<small>Opis: ${esc(skrati(d.dani[0].napomena))}</small>`:''}${d.tr.length?`<small>troškovi ${eur(cent(d.tr))}</small>`:''}${jedan?'':`<small>${d.ljudi.size===1?'1 osoba':d.ljudi.size+' od '+izv.ljudi.length+' osoba'}</small>`}${d.dani.some(x=>x.bez_cijene)?'<small class="upoz">nedostaje cijena</small>':''}${d.dani.some(dodFali)?'<small class="upoz">dodatak nije potpun</small>':''}</span><strong>${eur(cent([...d.dani,...d.tr]))}</strong></button>`;
   }).join(''):'<p class="prazno">Nema upisanih dana.</p>';
 }
 let izvDan=null,izvScroll=0;
@@ -942,7 +949,7 @@ function crtajIzvDan(){
   if(!izv||!izvDan)return pokazi('izv');
   const k=izvDan,l=izv.ljudi.map(p=>({...p,dani:p.dani.filter(x=>x.datum===k),tr:p.tr.filter(x=>x.datum===k)})),svi=l.flatMap(p=>[...p.dani,...p.tr]);
   $('iz-dan-sadrzaj').innerHTML=`<h2 class="vd">${DANI[izK(k).getDay()]}, ${dat(k)}</h2>`+(l.length>1?`<div class="sum"><div class="all prvi"><span>Ukupno za dan</span><span>${eur(cent(svi))}</span></div></div>`:'')
-    +l.map(p=>{const x=p.dani[0];return`<div class="kart"><div class="gl">${osobaHtml(p.id,p.ime)}<span>${x||p.tr.length?eur(cent([...p.dani,...p.tr])):''}</span></div>${x?dijelovi(x).map(([t,i])=>redIzn(esc(t),i)).join('')+(popisT(x.g_vr).length||popisT(x.s_vr).length?terminiHtml(x):'')||'<p>bez sati</p>':'<p class="dim">Sati nisu upisani.</p>'}${p.tr.map(t=>redIzn('ostalo: '+esc(t.opis),t.iznos)).join('')}${x&&x.bez_cijene?`<p class="upoz">${faliOpis(x)}</p>`:''}${x&&x.napomena?`<p class="dim">Opis: ${esc(x.napomena)}</p>`:''}${(x||p.tr.length)&&smijeReset((nov?nov.ljudi:[]).find(q=>q.id===p.id))?`<button class="link upoz" data-reset="${p.id}">Resetiraj dan</button>`:''}</div>`}).join('');
+    +l.map(p=>{const x=p.dani[0];return`<div class="kart"><div class="gl">${osobaHtml(p.id,p.ime)}<span>${x||p.tr.length?eur(cent([...p.dani,...p.tr])):''}</span></div>${x?dijelovi(x).map(([t,i])=>redIzn(esc(t),i)).join('')+(popisT(x.g_vr).length||popisT(x.s_vr).length?terminiHtml(x):'')||'<p>bez sati</p>':'<p class="dim">Sati nisu upisani.</p>'}${p.tr.map(t=>redIzn('ostalo: '+esc(t.opis),t.iznos)).join('')}${x&&x.bez_cijene?`<p class="upoz">${faliOpis(x)}</p>`:''}${x?dodUpoz(x):''}${x&&x.napomena?`<p class="dim">Opis: ${esc(x.napomena)}</p>`:''}${(x||p.tr.length)&&smijeReset((nov?nov.ljudi:[]).find(q=>q.id===p.id))?`<button class="link upoz" data-reset="${p.id}">Resetiraj dan</button>`:''}</div>`}).join('');
 }
 $('iz-dan-sadrzaj').onclick=e=>{
   const b=e.target.closest('[data-reset]');if(!b||!izv)return;
@@ -958,7 +965,7 @@ $('i-sadrzaj').onclick=async e=>{
   if(e.target.id!=='i-salji'||!izv)return;
   const t=['RADNI SATI',dat(izv.od)+' - '+dat(izv.do),''];
   for(const p of izv.ljudi){
-    t.push(p.ime.toUpperCase()+': '+eur(p.iznos)+(p.fali?' (nepotpuno, nedostaje cijena)':''));
+    t.push(p.ime.toUpperCase()+': '+eur(p.iznos)+(p.fali?' (nepotpuno, nedostaje cijena)':'')+(p.dodFali?' (dio dodataka nije uračunat)':''));
     for(const x of p.dani)t.push(datDan(x.datum)+': '+(dijelovi(x).map(([a,i])=>a+' = '+eur(i)).join('; ')||'bez sati')+(dijelovi(x).length>1?'; ukupno '+eur(x.iznos):''));
     for(const x of p.tr)t.push(datDan(x.datum)+': ostalo, '+x.opis.replace(/\s+/g,' ')+' = '+eur(x.iznos));
     t.push('Ukupno: '+opisU(p.u)+(p.u.t?', troškovi '+eur(p.u.t):''),'');
@@ -1118,8 +1125,8 @@ let sta=null;const otvIsplate=new Set();
 async function ucitajStanje(){
   try{sta=await rpc('admin_stanje')}catch(e){return greska(e)}if(ekran!=='isplate')return;
   const dug=sta.ljudi.reduce((a,p)=>a+Math.max(0,Math.round(p.stanje*100)),0)/100;
-  $('s-sadrzaj').innerHTML=`<div class="sum" style="margin-top:16px"><div class="all" style="border:0;margin:0;padding:0"><span>Ukupno za isplatu</span><span>${eur(dug)}</span></div></div>${sta.ljudi.some(p=>p.bez_cijene)?'<p class="upoz">Za neke upise nema cijene, pa iznosi nisu potpuni.</p>':''}`
-    +sta.ljudi.map(p=>{const l=sta.isplate.filter(i=>i.radnik===p.id);return`<details class="kart clan" data-isp="${p.id}"${otvIsplate.has(p.id)?' open':''}><summary>${av(p.id,p.ime)}<b>${esc(p.ime+dodatak(p))}</b><span class="stanje${p.bez_cijene?' upoz':''}">${p.stanje<0?'preplaćeno '+eur(-p.stanje):eur(p.stanje)}</span></summary><p class="dim">Zarađeno ${eur(p.zaradeno)}, troškovi ${eur(p.troskovi)}, isplaćeno ${eur(p.isplaceno)}</p>${p.bez_cijene?'<p class="upoz">Za dio upisa nema cijene, pa stanje nije potpuno.</p>':''}<div class="gumbi"><button class="da" data-isplata="${p.id}">Upiši isplatu</button><button data-profil="${p.id}">Profil</button></div>`
+  $('s-sadrzaj').innerHTML=`<div class="sum" style="margin-top:16px"><div class="all" style="border:0;margin:0;padding:0"><span>Ukupno za isplatu</span><span>${eur(dug)}</span></div></div>${sta.ljudi.some(p=>p.bez_cijene)?'<p class="upoz">Za neke upise nema cijene, pa iznosi nisu potpuni.</p>':''}${sta.ljudi.some(p=>p.dod_fali)?`<p class="upoz">${DOD_FALI}</p>`:''}`
+    +sta.ljudi.map(p=>{const l=sta.isplate.filter(i=>i.radnik===p.id);return`<details class="kart clan" data-isp="${p.id}"${otvIsplate.has(p.id)?' open':''}><summary>${av(p.id,p.ime)}<b>${esc(p.ime+dodatak(p))}</b><span class="stanje${p.bez_cijene?' upoz':''}">${p.stanje<0?'preplaćeno '+eur(-p.stanje):eur(p.stanje)}</span></summary><p class="dim">Zarađeno ${eur(p.zaradeno)}${+p.dodaci?' (od toga dodaci '+eur(p.dodaci)+')':''}, troškovi ${eur(p.troskovi)}, isplaćeno ${eur(p.isplaceno)}</p>${p.bez_cijene?'<p class="upoz">Za dio upisa nema cijene, pa stanje nije potpuno.</p>':''}${p.dod_fali?`<p class="upoz">${DOD_FALI}</p>`:''}<div class="gumbi"><button class="da" data-isplata="${p.id}">Upiši isplatu</button><button data-profil="${p.id}">Profil</button></div>`
       +(l.length?`<p class="lab">Isplate (${l.length})</p>${l.map(i=>`<div class="gl" style="font-weight:400;align-items:center"><span>${i.stornirano?`<s>${eur(i.iznos)}</s>`:eur(i.iznos)}, ${dat(i.datum)}<br><span class="dim">${i.napomena?esc(i.napomena)+', ':''}${i.stornirano?'stornirao/la '+esc(i.stornirao_ime):'upisao/la '+esc(i.upisao_ime)}</span></span>${i.stornirano?'':`<button class="link" data-storno="${i.id}">Storniraj</button>`}</div>`).join('')}`:'')+'</details>'}).join('');
 }
 $('s-sadrzaj').addEventListener('toggle',e=>{const id=e.target.dataset.isp;if(id)e.target.open?otvIsplate.add(id):otvIsplate.delete(id)},true);

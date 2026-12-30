@@ -45,14 +45,14 @@ function evidOsobe(e,id,od,doo,doDanas=danas){
   const ods=new Map();for(const q of e.nenazocnosti)if(q.radnik===id){const n=rbDana(q.datum);if(!ods.has(n))ods.set(n,[]);ods.get(n).push(q)}
   const a=rbDana(od),b=rbDana(doo),u=uvjetiZa(e.uvjeti,id,doo)||null,up=[],javi=(n,t)=>{if(n>=a&&n<=b)up.push({n,datum:izRb(n),t})};
   const zak=n=>{const w=uvjetiZa(e.uvjeti,id,izRb(n));return w&&w.vrsta==='zaposlen'?w:null},odsutan=n=>(ods.get(n)||[]).some(q=>!NIJE_ODSUT.includes(q.vrsta)&&+q.sati>=(uvjetiZa(e.uvjeti,id,izRb(n))||{tjedno:40}).tjedno/5);
-  // Prekovremeni: preko ugovorenih tjednih sati. Praznik i cijeli dan odsutnosti smanjuju tjednu normu za petinu.
+  // Prekovremeni: preko ugovorenih tjednih sati. Praznik i cijeli dan odsutnosti smanjuju tjednu normu za petinu. Student: preko 40 h. Isto računa baza (_prekovremeni).
   const prek=new Map(),kraj=ponedjeljak(b)+6;let godisnje=0;const god=doo.slice(0,4);
   const svi=[...dani.values()].filter(d=>d.od!==null).flatMap(d=>d.intervali).sort((x,y)=>x[0]-y[0]);
   for(let p=ponedjeljak(rbDana(god+'-01-01'));p<=kraj;p+=7){
-    const w=zak(p+6);let zbroj=0,norma=w?+w.tjedno:0;if(!w)continue;
-    for(let i=0;i<5;i++)if(jeBlagdan(p+i)||odsutan(p+i))norma-=w.tjedno/5;
-    for(let i=0;i<7;i++){const d=dani.get(p+i);if(!d)continue;const v=Math.max(0,Math.min(d.ukupno,zbroj+d.ukupno-norma));zbroj+=d.ukupno;if(v>0){prek.set(p+i,v);if(izRb(p+i).startsWith(god)&&p+i<=b)godisnje+=v}}
-    const zad=Math.min(p+6,b);
+    const w=zak(p+6),st=!w&&(uvjetiZa(e.uvjeti,id,izRb(p+6))||{}).vrsta==='student';let zbroj=0,norma=w?+w.tjedno:40;if(!w&&!st)continue;
+    if(w)for(let i=0;i<5;i++)if(jeBlagdan(p+i)||odsutan(p+i))norma-=w.tjedno/5;
+    for(let i=0;i<7;i++){const d=dani.get(p+i);if(!d)continue;const v=Math.max(0,Math.min(d.ukupno,zbroj+d.ukupno-norma));zbroj+=d.ukupno;if(v>0){prek.set(p+i,v);if(w&&izRb(p+i).startsWith(god)&&p+i<=b)godisnje+=v}}
+    if(!w)continue;const zad=Math.min(p+6,b);
     if(zbroj>50)javi(zad,`U tjednu od ${dat(izRb(p))} upisano je ${br(zbroj)} h. Najviše je 50 h tjedno (ZOR čl. 65.).`);
     if(p+6<rbDana(doDanas)&&zbroj>0){
       let naj=0,z=(p-7)*96; // odmor koji počne u tjednu vrijedi cijeli, i kad završi u ponedjeljak
@@ -73,7 +73,7 @@ function evidOsobe(e,id,od,doo,doDanas=danas){
     if(zap&&d.bezVremena)javi(n,'Upis nema početak i kraj, pa se noćni rad i odmor ne mogu provjeriti.');
     if(odsutan(n))javi(n,'Isti dan ima i radne sate i cijeli dan odsutnosti.');
     if(!w)javi(n,'Vrsta ugovora za ovaj dan nije upisana.');
-    if(zap)for(const[k,ime]of DODACI)if(w[k]===null&&({d_prek:prek.get(n),d_noc:d.noc,d_ned:d.ned,d_blag:d.blag})[k]>0)javi(n,`Dodatak nije upisan: ${ime.toLowerCase()} (ZOR čl. 94.).`);
+    if(zap)for(const[k,ime]of DODACI)if(w[k]===null&&k!=='d_ned'&&({d_prek:prek.get(n),d_noc:d.noc,d_ned:d.ned,d_blag:d.blag})[k]>0)javi(n,`Dodatak nije upisan, pa nije ni uračunat: ${ime.toLowerCase()} (ZOR čl. 94.).`);
   }
   if(godisnje>180)javi(b,`Ove godine ima ${br(godisnje)} prekovremenih sati. Najviše je 180, osim ako kolektivni ugovor dopušta 250 (ZOR čl. 65.).`);
   const redovi=[],rok=rbDana(doDanas)-7;let bezUpisa=0,prviBez=0;
@@ -128,7 +128,7 @@ async function urediUvjete(id,ime){
     const c=pitaj('Ugovor i dodaci: '+ime,`<label class="lab" for="q-vr">Vrsta ugovora</label><select class="txt" id="q-vr" name="vrsta" required><option value="">Odaberi...</option>${Object.entries(VRSTA_U).map(([k,n])=>`<option value="${k}"${v.vrsta===k?' selected':''}>${n}</option>`).join('')}</select><p class="dim" id="q-min"></p>
       <div id="q-tj-b"><label class="lab" for="q-tj">Ugovoreni sati tjedno, najviše 40</label><input class="txt" id="q-tj" name="tjedno" inputmode="decimal" value="${esc(v.tjedno)}"></div>
       <label class="lab" for="q-pz">Plaćena pauza u danu od 6 ili više sati</label><select class="txt" id="q-pz" name="pauza">${[0,15,30,45,60].map(m=>`<option value="${m}"${String(m)===v.pauza?' selected':''}>${m?m+' min':'Ne plaća se'}</option>`).join('')}</select>
-      <div id="q-do-b"><span class="lab">Dodaci na satnicu, u postocima</span>${DODACI.map(([k,n])=>`<div class="unos"><label for="q-${k}">${n}</label><input class="txt" id="q-${k}" name="${k}" inputmode="decimal" autocomplete="off" placeholder="nije dogovoreno" value="${esc(v[k]||'')}"></div>`).join('')}<p class="dim">Dodaci ulaze u evidenciju za obračun plaće. Iznos „Za isplatu” u aplikaciji zasad ih ne pribraja.</p></div>
+      <div id="q-do-b"><span class="lab">Dodaci na satnicu, u postocima</span>${DODACI.map(([k,n])=>`<div class="unos"><label for="q-${k}">${n}</label><input class="txt" id="q-${k}" name="${k}" inputmode="decimal" autocomplete="off" placeholder="nije dogovoreno" value="${esc(v[k]||'')}"></div>`).join('')}<p class="dim">Dodaci se računaju na satnicu i pribrajaju iznosu „Za isplatu”. Prazno polje se ne pretpostavlja: uz takav dan piše upozorenje, osim gdje zakon jamči 50 %.</p></div>
       <label class="lab" for="q-uod">Vrijedi od</label><input class="txt" id="q-uod" name="od" type="date" value="${esc(v.od)}" required>${l.length?`<details><summary>Dosadašnji uvjeti (${l.length})</summary>${l.map(x=>`<div class="gl tanko"><span>od ${dat(x.od)}<br><span class="dim">${uvjetiOpis(x)}</span></span><button class="link" value="bris_${x.od}" formnovalidate>Obriši</button></div>`).join('')}</details>`:''}`);
     const prik=()=>{const k=$('q-vr').value;$('q-tj-b').hidden=k!=='zaposlen';$('q-do-b').hidden=!['zaposlen','student'].includes(k);
       $('q-min').textContent=k==='zaposlen'?'Zakonski minimum: 30 min plaćene pauze i 50 % za nedjelju. Ostale dodatke radnik mora imati, a visinu dogovarate ugovorom ili pravilnikom.':k==='student'?'Zakonski minimum: 30 min plaćene pauze i 50 % za nedjelju, noć, praznik i prekovremeni rad.':k?'Sve se slobodno dogovara. Ako stvarno radi kao zaposlenik, zakon takav odnos smatra radnim odnosom (ZOR čl. 10.).':'';
