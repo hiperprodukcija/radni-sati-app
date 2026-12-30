@@ -1,5 +1,5 @@
 'use strict';
-const VERZIJA=15; // baza javlja najnoviju; ako je ova manja, aplikacija traži osvježavanje
+const VERZIJA=16; // baza javlja najnoviju; ako je ova manja, aplikacija traži osvježavanje
 const KAT=[['g','Gaža'],['s','Skladište']];
 const TRAJ={pola:'8 do 12 sati',puna:'Više od 12 sati'};
 const ZEMLJE='AD AE AL AM AR AT AU AZ BA BD BE BG BH BO BR BY CA CH CL CN CO CR CU CY CZ DE DK DO DZ EC EE EG ES ET FI FR GB GE GR HK HU ID IE IL IN IQ IR IS IT JM JO JP KE KG KR KW KZ LB LI LK LT LU LV LY MA MC MD ME MK MN MT MX MY NG NL NO NP NZ OM PA PE PH PK PL PT PY QA RO RS RU SA SE SG SI SK SM SN TH TJ TM TN TR TW TZ UA US UY UZ VE VN XK ZA'.split(' ');
@@ -147,17 +147,17 @@ $('f-prijava').onsubmit=e=>{
   });
 };
 // Sadašnja lozinka se provjerava, da je ne može promijeniti netko tko uzme otključan mobitel.
-async function promijeniLozinku(email){
+async function promijeniLozinku(email,prvi=''){
   for(;;){
     const l=(i,n,a)=>`<label class="lab" for="q-${i}">${n}</label><input class="txt" id="q-${i}" name="${i}" type="password" autocomplete="${a}" ${i==='s'?'':'minlength="8" maxlength="72" '}required>`;
-    const f=await pitaj('Promijeni lozinku',`<input type="hidden" name="username" autocomplete="username" value="${esc(email)}">${l('s','Sadašnja lozinka','current-password')}${l('l','Nova lozinka, barem 8 znakova','new-password')}${l('p','Ponovi novu lozinku','new-password')}`,'Promijeni');
+    const f=await pitaj(prvi?'Odaberi svoju lozinku':'Promijeni lozinku',`${prvi}<input type="hidden" name="username" autocomplete="username" value="${esc(email)}">${l('s',prvi?'Lozinka koju si dobio/la':'Sadašnja lozinka','current-password')}${l('l','Nova lozinka, barem 8 znakova','new-password')}${l('p','Ponovi novu lozinku','new-password')}`,'Promijeni');
     if(!f)return;
     if(f.l!==f.p){toast('Nove lozinke nisu jednake.');continue}
     if(f.l===f.s){toast(AUTH.same_password);continue}
     try{
       const id=S.ja.id,j=await http('/auth/v1/token?grant_type=password',{email,password:f.s});
       if(!S.ja||S.ja.id!==id)return;S.sesija=uSesiju(j);zapamti();
-      await http('/auth/v1/user',{password:f.l},S.sesija.a,'PUT');toast('Lozinka je promijenjena.');return;
+      await http('/auth/v1/user',{password:f.l},S.sesija.a,'PUT');toast('Lozinka je promijenjena.');return true;
     }catch(e){toast(e.kod==='invalid_credentials'?'Sadašnja lozinka nije točna.':AUTH[e.kod]||e.message)}
   }
 }
@@ -198,16 +198,27 @@ provjeriWeb();setInterval(provjeriWeb,60000);
 if(naWebu&&!window.Native)$(/android/i.test(navigator.userAgent)&&!matchMedia('(display-mode: standalone)').matches?'p-android':/iphone|ipad/i.test(navigator.userAgent)&&!navigator.standalone?'p-ios':'p-nista').hidden=false;
 // Neočekivana greška u prikazu ne smije ostaviti prazan ekran bez objašnjenja.
 window.addEventListener('unhandledrejection',e=>{console.error(e.reason);toast('Nešto nije u redu s prikazom. Osvježi aplikaciju, a ako se ponovi, javi administratoru.')});
+// Početnu lozinku zna i administrator, pa je radnik mijenja prije prvog upisa. Vraća true kad je promijenjena.
+async function prvaLozinka(){
+  const id=S.ja.id;pokazi('prijava');
+  for(;;){
+    if(await promijeniLozinku(S.zadnji&&S.zadnji.email||'','<p>Ovu lozinku ti je dao administrator. Prije početka odaberi svoju.</p>')){S.ja.nova_lozinka=false;zapamti();return true}
+    if(!S.ja||S.ja.id!==id)return false;
+    await odjava();if(!S.ja)return false;
+  }
+}
 async function start(){
   if(!S.sesija)return pokazi('prijava');
+  let j;
   try{
-    const j=await rpc('ja');if(!j)throw new Error('Račun ne postoji u bazi. Javi se administratoru.');
+    j=await rpc('ja');if(!j)throw new Error('Račun ne postoji u bazi. Javi se administratoru.');
     danas=j.danas;S.ja=j;if(S.zadnji)S.zadnji.ime=j.ime;zapamti();javiMobitelu();provjeriVerziju(j);prijaviUredaj();
   }catch(e){
     if(e instanceof Odjavljen||!S.ja){pokazi('prijava');return toast(e.message)}
     toast(e.message);
   }
   if(!S.ja.aktivan)return pokazi('ceka');
+  if(j&&j.nova_lozinka&&!await prvaLozinka())return;
   dan=danas;mj=danas.slice(0,7);
   pokazi(jeAdmin()?'novosti':'dan');ucitajSlike();posalji();if(cekaCilj)otvoriCilj(cekaCilj);
 }
@@ -983,7 +994,7 @@ async function dodajRadnika(sam){
       catch(x){await rpc('admin_ukloni_pozivnicu',{p_email:email}).catch(()=>{});if(AUTH[x.kod])x.message=AUTH[x.kod];throw x}
       // Prijava novog računa ovdje ne treba, radnik se prijavljuje na svom mobitelu.
       if(j.access_token)http('/auth/v1/logout?scope=local',{},j.access_token).catch(()=>{});
-      await posaljiPodatke('Račun je otvoren',`<p>${esc(ime)}</p><p>E-mail: <b>${esc(email)}</b><br>Lozinka: <b>${esc(f.l)}</b></p><p class="dim">Lozinka se kasnije više ne može vidjeti. Radnik je mijenja u svom profilu.</p>`,`HIPER radni sati\n${a?a+'\n':''}E-mail: ${email}\nLozinka: ${f.l}\nNakon prijave promijeni lozinku: dodirni svoje ime gore desno.`);
+      await posaljiPodatke('Račun je otvoren',`<p>${esc(ime)}</p><p>E-mail: <b>${esc(email)}</b><br>Lozinka: <b>${esc(f.l)}</b></p><p class="dim">Lozinka se kasnije više ne može vidjeti. Radnik kod prve prijave odabire svoju.</p>`,`HIPER radni sati\n${a?a+'\n':''}E-mail: ${email}\nLozinka: ${f.l}\nKod prve prijave odabireš svoju lozinku.`);
       return true;
     }catch(e){if(e instanceof Odjavljen)throw e;toast(e.message)}
   }
@@ -1082,6 +1093,7 @@ async function osvjezi(){
     S.ja=j;danas=j.danas;zapamti();javiMobitelu();provjeriVerziju(j);prijaviUredaj();if(novoIme)zaglavlje();if(novih>0&&!['poruke','razgovor'].includes(ekran))toast('Imaš novu poruku.');if(novih)tabovi();
     if(promjena)return pokazi(!j.aktivan?'ceka':jeAdmin()?'novosti':'dan');
     if(!j.aktivan)return;
+    if(j.nova_lozinka&&!$('dlg').open){if(await prvaLozinka())pokazi(jeAdmin()?'novosti':'dan');return}
     if(noviDan&&ekran==='dan')crtajDan();
     await posalji();
     if(ekran==='poruke')await ucitajPoruke(true);
