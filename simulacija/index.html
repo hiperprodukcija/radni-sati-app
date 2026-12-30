@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="hr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HIPER simulacija radnika</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="../ikona-192.png">
+<style>
+:root{color-scheme:light;--y:#ffc247;--ink:#14181b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--y);color:var(--ink);font:16px/1.5 Roboto,system-ui,sans-serif;overflow-x:clip}
+.sve{max-width:1180px;margin:auto;padding:24px 20px 40px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 48px;align-items:start}
+h1{font-size:clamp(30px,4vw,46px);line-height:1.05;margin:0 0 12px;font-weight:800;letter-spacing:-.02em}
+p{margin:0 0 14px;max-width:46ch}
+button{font:inherit;font-weight:600;min-height:48px;padding:0 20px;border-radius:12px;border:2px solid var(--ink);background:none;color:inherit;cursor:pointer}
+button.da{background:var(--ink);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.gumbi{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
+ol{list-style:none;margin:20px 0 0;padding:0}
+li{padding:9px 0 9px 30px;position:relative;border-top:1px solid #14181b40}
+li::before{content:"";position:absolute;left:4px;top:15px;width:12px;height:12px;border-radius:50%;border:2px solid var(--ink)}
+li.je{font-weight:700}li.je::before,li.bio::before{background:var(--ink)}
+.mob{display:flex;gap:24px}
+.m h2{font-size:17px;margin:0 0 8px;text-align:center}
+.okvir{width:376px;height:min(780px,calc(100vh - 90px));min-height:600px;border:9px solid var(--ink);border-radius:40px;overflow:hidden;background:var(--ink);box-shadow:0 24px 50px -20px #0008;transition:outline-color .3s;outline:4px solid transparent;outline-offset:3px}
+.m.radi .okvir{outline-color:#fff}
+iframe{width:100%;height:100%;border:0;display:block}
+.okvir p{color:#fff;padding:45% 24px 0;text-align:center;margin:auto}
+.izbor{display:none}
+#opis{font-size:19px;font-weight:600;min-height:3em}
+@media(max-width:1200px){.sve{grid-template-columns:minmax(0,1fr);gap:16px}.mob{justify-content:center}ol{display:none}#opis{min-height:0}}
+@media(max-width:820px){.izbor{display:flex;gap:8px;justify-content:center}.izbor button{flex:1;max-width:184px}.izbor [aria-pressed=true]{background:var(--ink);color:#fff}.m:not(.vidi){position:absolute;visibility:hidden;left:0;pointer-events:none}.m h2{display:none}.okvir{width:min(376px,calc(100vw - 24px))}.sve{padding:16px 12px 32px}}
+.prim{margin-top:22px}.prim label{display:block;font-weight:700;font-size:19px;margin-bottom:4px}.prim textarea{width:100%;min-height:150px;font:inherit;color:var(--ink);background:#fff;border:2px solid var(--ink);border-radius:12px;padding:12px;resize:vertical}.prim .gumbi{margin:10px 0 0}#p-stanje{margin:8px 0 0;min-height:1.5em}
+.sve>.prim{grid-column:1/-1;max-width:760px}</style></head><body>
+<div class="sve">
+<div>
+<h1>Radnik i administrator, uživo</h1>
+<p>Ovo je naša aplikacija, ali su ljudi, gaže i iznosi izmišljeni. Slobodno klikaj, ništa ne ide u pravu bazu i nitko ništa ne dobiva.</p>
+<div class="gumbi"><button class="da" id="kreni" disabled>Pokreni prikaz</button><button id="ispocetka" disabled>Vrati na početak</button></div>
+<p id="opis" aria-live="polite">Pripremam aplikaciju...</p>
+<ol id="koraci"></ol>
+</div>
+<div>
+<div class="izbor"><button data-m="marko" aria-pressed="true">Radnik</button><button data-m="ana" aria-pressed="false">Administrator</button></div>
+<div class="mob"><div class="m vidi" id="m-marko"><h2>Marko, radnik</h2><div class="okvir"><p>Učitavam...</p></div></div><div class="m" id="m-ana"><h2>Ana, administrator</h2><div class="okvir"><p>Učitavam...</p></div></div></div>
+</div>
+<div class="prim"><label for="prim">Što bi trebalo promijeniti?</label><p>Zapiši usput što nije jasno, što fali ili smeta. Tekst ostaje samo u ovom pregledniku dok ga ne kopiraš i pošalješ Igoru.</p><textarea id="prim" placeholder="Npr. u izvještaju mi treba zbroj po tjednima"></textarea><div class="gumbi"><button class="da" id="p-kopiraj">Kopiraj primjedbe</button></div><p id="p-stanje" aria-live="polite"></p></div>
+</div>
+<script type="module">
+{const p=document.getElementById('prim'),s=t=>document.getElementById('p-stanje').textContent=t;try{p.value=localStorage.getItem('hiper-sim-primjedbe')||''}catch(e){}
+p.oninput=()=>{try{localStorage.setItem('hiper-sim-primjedbe',p.value)}catch(e){}s('')};
+document.getElementById('p-kopiraj').onclick=async()=>{if(!p.value.trim())return s('Još ništa nije zapisano.');try{await navigator.clipboard.writeText(p.value);s('Kopirano. Zalijepi u mail ili poruku Igoru.')}catch(e){p.select();s('Tekst je označen, kopiraj ga ručno.')}}}
+const $=q=>document.querySelector(q),opis=t=>$('#opis').textContent=t;
+const KORACI=[
+ ['marko','Otvori dan','Marko otvara aplikaciju i odmah vidi da je danas na gaži.',[['cekaj',900],['pokazi','#v-dan .kart, #c-raspored, #v-dan .nav strong'],['cekaj',1500]]],
+ ['marko','Upiši sate','Dodiruje „Gaža” i kotačićem bira od 8 do 16 sati.',[['dodir','[data-t="vr_g_-1"]'],['vrijeme','#q-od','08:00'],['vrijeme','#q-do','16:00'],['odaberi','#q-gz','Festival'],['cekaj',800]]],
+ ['marko','Upiši pauzu','Pauza je obavezna jer dan ima 6 ili više sati. Prvih 30 minuta je plaćeno.',[['dodir','#q-p1'],['cekaj',500],['vrijeme','#q-p [data-do]','12:30'],['cekaj',900],['dodir','#dlg .da'],['cekaj',900]]],
+ ['marko','Spremi dan','Provjeri i spremi. Ana upis vidi odmah.',[['dodir','#spremi'],['cekaj',1300],['dodir','#dlg .da'],['cekaj',1800]]],
+ ['marko','Raspored i zarada','Marko gleda gaže koje dolaze, sate ovog mjeseca i svoju zaradu.',[['dodir','#tabs [data-t=raspored]'],['cekaj',1800],['dodir','#tabs [data-t=mj]'],['cekaj',1800],['dodir','#ime'],['cekaj',1200],['pokazi','#pr-sadrzaj .kart'],['cekaj',2000]]],
+ ['ana','Novosti','Ana odobrava Ivin naknadni upis. Markov put i Lukin trošak čekaju tebe.',[['dodir','#tabs [data-t=novosti]'],['cekaj',1300],['dodir','[data-z][data-ok="1"]'],['cekaj',1800]]],
+ ['ana','Izvještaj','Izvještaj zbraja sate i iznose po osobi, gaži i danu.',[['dodir','#tabs [data-t=izv]'],['cekaj',900],['dodir','#i-ljudi input[value=svi]'],['cekaj',1300],['pokazi','#i-excel'],['cekaj',1500]]],
+ ['ana','Isplate','Ovdje se vidi koliko je kome ostalo za isplatu.',[['dodir','#tabs [data-t=isplate]'],['cekaj',2600]]],
+ ['ana','Ekipa','Za svakog radnika stoje ugovor, dodaci i satnice.',[['dodir','#tabs [data-t=ekipa]'],['cekaj',1000],['dodir','#v-ekipa summary::Marko Primjer'],['cekaj',2600]]]
+];
+$('#koraci').innerHTML=KORACI.map(k=>`<li>${k[1]}</li>`).join('');
+let baza,otvori,LJUDI,okviri={},gotovo={},br=0,radi=false;
+const vidi=k=>{for(const b of document.querySelectorAll('[data-m]'))b.setAttribute('aria-pressed',b.dataset.m===k);for(const q of['marko','ana'])$('#m-'+q).classList.toggle('vidi',q===k)};
+$('.izbor').onclick=e=>{const b=e.target.closest('[data-m]');if(b)vidi(b.dataset.m)};
+addEventListener('message',async e=>{
+  const d=e.data,k=Object.keys(okviri).find(q=>okviri[q].contentWindow===e.source);if(!k||!d)return;
+  if(d.sim==='gotovo'){const f=gotovo[d.br];delete gotovo[d.br];if(f)f(d.greska);return}
+  if(d.sim==='datoteka'){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([d.b],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.href=u;a.download=d.ime;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return}
+  if(d.sim!=='zahtjev')return;
+  let r;try{r=await baza.zahtjev(d.put,d.tijelo,d.token)}catch(x){console.error(x);r={status:500,j:{}}}
+  e.source.postMessage({sim:'odgovor',br:d.br,...r},'*');
+  if(r.status<300&&/rpc\/(spremi|zatrazi|dodaj|povuci|rijesi|posalji|admin_(?!novosti|ekipa|izvjestaj|stanje|poruke|razgovori))/.test(d.put))for(const q in okviri)if(q!==k)okviri[q].contentWindow.postMessage({sim:'osvjezi'},'*');
+});
+const mobiteli=()=>Promise.all(['marko','ana'].map(k=>new Promise(ok=>{const f=document.createElement('iframe');f.name='sim|'+LJUDI[k];f.sandbox='allow-scripts allow-forms';f.title=k==='marko'?'Aplikacija kako je vidi radnik':'Aplikacija kako je vidi administrator';okviri[k]=f;f.onload=ok;f.src='app.html';$('#m-'+k+' .okvir').replaceChildren(f)})));
+async function pocetak(){
+  $('#kreni').disabled=$('#ispocetka').disabled=true;okviri={};if(baza)baza.db.close().catch(()=>{});
+  baza=await otvori();await mobiteli();$('#kreni').disabled=$('#ispocetka').disabled=false;
+  for(const l of document.querySelectorAll('li'))l.className='';
+}
+function stani(){radi=false;br++;for(const q in okviri)okviri[q].contentWindow.postMessage({sim:'stani'},'*');for(const m of document.querySelectorAll('.m'))m.classList.remove('radi');$('#kreni').textContent='Pokreni prikaz'}
+$('#kreni').onclick=async()=>{
+  if(radi){stani();return opis('Zaustavljeno. Nastavi sam ili pokreni prikaz ponovno.')}
+  if(upotrijebljeno){opis('Vraćam na početak...');await pocetak()}
+  if(innerWidth<=1200)$('.gumbi').scrollIntoView({behavior:'smooth',block:'start'});
+  upotrijebljeno=true;radi=true;$('#kreni').textContent='Zaustavi';const l=document.querySelectorAll('li');
+  for(const[i,[k,,t,radnje]]of KORACI.entries()){
+    vidi(k);for(const q of['marko','ana'])$('#m-'+q).classList.toggle('radi',q===k);l.forEach((x,j)=>x.className=j<i?'bio':j===i?'je':'');opis(t);
+    const moj=++br,g=await new Promise(ok=>{gotovo[moj]=ok;okviri[k].contentWindow.postMessage({sim:'korak',br:moj,radnje,zadnji:KORACI[i+1]?.[0]!==k},'*')});
+    if(!radi||moj!==br)return;
+    if(g){console.error(g);stani();return opis('Prikaz je stao na koraku „'+KORACI[i][1]+'”. Klikni „Vrati na početak” ili nastavi sam.')}
+  }
+  l.forEach(x=>x.className='bio');stani();opis('To je cijeli krug. Sad probaj sam na oba mobitela.');
+};
+let upotrijebljeno=false;
+$('#ispocetka').onclick=async()=>{stani();opis('Vraćam na početak...');await pocetak();upotrijebljeno=false;opis('Spremno. Pokreni prikaz ili klikaj sam.')};
+try{
+  const uzmi=async f=>{const r=await fetch(f);if(!r.ok)throw Error(f+' '+r.status);return r};let primljeno=0;
+  const bajti=async(f)=>{const r=await uzmi(f),c=r.body.getReader(),l=[];for(;;){const{done,value}=await c.read();if(done)break;l.push(value);primljeno+=value.length;opis('Pripremam aplikaciju, učitano '+(primljeno/1048576).toFixed(0)+' od 8 MB...')}return new Blob(l)};
+  const kl=(location.hash.match(/^#k=([0-9a-f]{32})$/)||[])[1];if(!kl)throw Error('link nije cijeli, otvori ga točno kako je poslan');
+  const izB64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)),raz=b=>new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))),paket=f=>bajti(f).then(b=>b.text()).then(t=>raz(izB64(t)));
+  const desif=async()=>{const b=izB64(await(await uzmi('baza-sifrirano.txt')).text()),k=await crypto.subtle.importKey('raw',Uint8Array.from(kl.match(/../g),x=>parseInt(x,16)),'AES-GCM',false,['decrypt']);let o;try{o=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12))}catch(e){throw Error('link nije ispravan')}return raz(o).text()},sql=await desif();
+  const[B,w,i,d,s1,s2]=await Promise.all([import('./baza.js'),paket('pglite-wasm.txt').then(r=>r.arrayBuffer()).then(b=>WebAssembly.compile(b)),paket('initdb-wasm.txt').then(r=>r.arrayBuffer()).then(b=>WebAssembly.compile(b)),paket('pglite-data.txt').then(r=>r.blob()),uzmi('shim.txt').then(r=>r.text()),sql]);
+  LJUDI=B.LJUDI;otvori=()=>B.otvoriBazu({pgliteWasmModule:w,initdbWasmModule:i,fsBundle:d},s1,s2);
+  await pocetak();opis('Spremno. Pokreni prikaz ili klikaj sam.');
+}catch(x){console.error(x);opis('Simulacija se nije učitala ('+x.message+'). Osvježi stranicu.')}
+</script></body></html>
