@@ -3,6 +3,8 @@
   window.CFG={url:'https://simulacija.invalid',kljuc:'demo'};
   const id=window.name.split('|')[1],m=new Map([['radnisati',JSON.stringify({v:5,sesija:{a:'t:'+id,r:'r:'+id,do:Date.now()+36e5*24},ja:null,nacrti:{}})]]);
   Object.defineProperty(window,'localStorage',{value:{getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)}});
+  // U zaštićenom okviru čitanje navigator.serviceWorker baca grešku; simulacija obavijesti ionako ne koristi.
+  try{delete Navigator.prototype.serviceWorker}catch(e){}
   const ceka=new Map();let n=0;
   window.fetch=(u,o={})=>new Promise((ok,ne)=>{
     u=String(u);if(!u.startsWith(CFG.url))return ok(new Response('',{status:404}));
