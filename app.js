@@ -1,5 +1,5 @@
 'use strict';
-const VERZIJA=16; // baza javlja najnoviju; ako je ova manja, aplikacija traži osvježavanje
+const VERZIJA=17; // baza javlja najnoviju; ako je ova manja, aplikacija traži osvježavanje
 const KAT=[['g','Gaža'],['s','Skladište']];
 const TRAJ={pola:'8 do 12 sati',puna:'Više od 12 sati'};
 const ZEMLJE='AD AE AL AM AR AT AU AZ BA BD BE BG BH BO BR BY CA CH CL CN CO CR CU CY CZ DE DK DO DZ EC EE EG ES ET FI FR GB GE GR HK HU ID IE IL IN IQ IR IS IT JM JO JP KE KG KR KW KZ LB LI LK LT LU LV LY MA MC MD ME MK MN MT MX MY NG NL NO NP NZ OM PA PE PH PK PL PT PY QA RO RS RU SA SE SG SI SK SM SN TH TJ TM TN TR TW TZ UA US UY UZ VE VN XK ZA'.split(' ');
@@ -244,9 +244,9 @@ function racunVr(v){
     if(e)break;
   }
   const slotovi=[];for(let i=a;i<b;i++)if(!zauzeto.has(i))slotovi.push(i);
-  const pauza=min+zauzeto.size*15,sati=(b-a)/4-pauza/60;
-  if(!e&&sati<=0)e='Pauze ne mogu trajati koliko i rad.';
-  return{e,ukupno:(b-a)/4,pauza,sati,slotovi,sutra:b>96,a,b};
+  const pauza=min+zauzeto.size*15,sati=(b-a)/4; // pauza se plaća, pa ulazi u sate
+  if(!e&&sati-pauza/60<=0)e='Pauze ne mogu trajati koliko i rad.';
+  return{e,pauza,sati,slotovi,sutra:b>96,a,b};
 }
 // Nijedna dva termina ne smiju se preklapati, ni unutar pauze. Vraća [od, do] u četvrtinama sata ili null.
 function preklop(x,y){
@@ -314,12 +314,12 @@ async function urediVrijeme(naziv,podnaslov,datumG,sad,ostali,odKad){
   const v=JSON.parse(JSON.stringify(sad||{od:odKad||'',do:'',p:[]}));
   const opc=(l,s)=>l.map(([x,n])=>`<option value="${x}"${x===s?' selected':''}>${n}</option>`).join(''),dvo=n=>String(n).padStart(2,'0');
   const sat=(t,ime)=>{const[h,m]=t?t.split(':'):['',''];return`<span class="sat"><select class="txt" data-h aria-label="${ime}, sat">${opc([['','--'],...Array.from({length:24},(_,i)=>[dvo(i),dvo(i)])],h)}</select><b>:</b><select class="txt" data-m aria-label="${ime}, minute">${opc([['','--'],...['00','15','30','45'].map(x=>[x,x])],m)}</select></span>`};
-  const c=pitaj(naziv,`<p class="dim">${esc(podnaslov)}</p><div class="dva"><div><span class="lab">Početak</span><div id="q-od">${sat(v.od,'Početak')}</div></div><div><span class="lab">Kraj</span><div id="q-do">${sat(v.do,'Kraj')}</div></div></div><p class="dim" id="q-sutra"></p>${datumG===null?'':gazaPolje(datumG,v.gaza)}<span class="lab">Pauza (obavezno, najviše 1 h po danu)</span><div id="q-p"></div><div class="gumbi"><button type="button" id="q-p1">+ Dodaj pauzu</button><button type="button" id="q-p0" aria-pressed="false">Bez pauze</button></div><div class="zbr"><div class="gl tanko"><span>Od početka do kraja</span><span id="q-uk"></span></div><div class="gl tanko"><span>Pauze</span><span id="q-pa"></span></div><div class="gl veliko"><span>Radni sati</span><span id="q-ra" aria-live="polite"></span></div></div><p class="upoz" id="q-gr" role="alert"></p><div id="q-pre" role="alert"></div>${sad?'<button class="link" value="ukloni" formnovalidate>Ukloni ovaj termin</button>':''}`,'Potvrdi');
+  const c=pitaj(naziv,`<p class="dim">${esc(podnaslov)}</p><div class="dva"><div><span class="lab">Početak</span><div id="q-od">${sat(v.od,'Početak')}</div></div><div><span class="lab">Kraj</span><div id="q-do">${sat(v.do,'Kraj')}</div></div></div><p class="dim" id="q-sutra"></p>${datumG===null?'':gazaPolje(datumG,v.gaza)}<span class="lab">Pauza (obavezno, najviše 1 h po danu)</span><div id="q-p"></div><div class="gumbi"><button type="button" id="q-p1">+ Dodaj pauzu</button><button type="button" id="q-p0" aria-pressed="false">Bez pauze</button></div><div class="zbr"><div class="gl veliko"><span>Radni sati</span><span id="q-ra" aria-live="polite"></span></div><div class="gl tanko"><span>Od toga pauza (plaća se)</span><span id="q-pa"></span></div></div><p class="upoz" id="q-gr" role="alert"></p><div id="q-pre" role="alert"></div>${sad?'<button class="link" value="ukloni" formnovalidate>Ukloni ovaj termin</button>':''}`,'Potvrdi');
   // Kad se odabere sat, minute same postanu 00. Crtice znače da vrijeme nije upisano.
   const cit=e=>{const h=e.querySelector('[data-h]').value,m=e.querySelector('[data-m]');if(!h)m.value='';else if(!m.value)m.value='00';return h?h+':'+m.value:''};
 const greska=()=>racunVr(v);
   const zbroj=pokazi=>{
-    const r=greska(),ok=!r.e;$('q-uk').textContent=r.ukupno?br(r.ukupno)+' h':'';$('q-pa').textContent=ok?(r.pauza?trajanje(r.pauza):v.bp?'nema':'nije upisana'):'';$('q-ra').textContent=ok?br(r.sati)+' h':'';
+    const r=greska(),ok=!r.e;$('q-pa').textContent=ok?(r.pauza?trajanje(r.pauza):v.bp?'nema':'nije upisana'):'';$('q-ra').textContent=ok?br(r.sati)+' h':'';
     $('q-sutra').textContent=r.sutra?'Kraj je sljedeći dan. Svi sati vode se pod ovaj dan.':'';$('q-gr').textContent=pokazi?r.e||'':'';$('q-pre').innerHTML='';return ok;
   };
   // Pauza nudi samo vremena između početka i kraja rada.
